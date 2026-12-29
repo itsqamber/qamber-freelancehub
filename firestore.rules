@@ -10,13 +10,74 @@ service cloud.firestore {
       return profileType == 'client' || profileType == 'freelancer';
     }
 
+    function validAccountDocument(data) {
+      return data.keys().hasAll(['accountType', 'updatedAt'])
+        && data.keys().hasOnly(['accountType', 'updatedAt'])
+        && validProfileType(data.accountType)
+        && data.updatedAt is timestamp;
+    }
+
+    function validProfileDocument(data, profileType) {
+      return data.keys().hasAll([
+          'accountType',
+          'name',
+          'professionalTitle',
+          'location',
+          'experience',
+          'email',
+          'whatsapp',
+          'education',
+          'university',
+          'previousEducation',
+          'skills',
+          'services',
+          'portfolioCategories',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'accountType',
+          'name',
+          'professionalTitle',
+          'location',
+          'experience',
+          'email',
+          'whatsapp',
+          'education',
+          'university',
+          'previousEducation',
+          'skills',
+          'services',
+          'portfolioCategories',
+          'updatedAt',
+          'portfolioDefaultsSeeded'
+        ])
+        && data.accountType == profileType
+        && data.name is string
+        && data.professionalTitle is string
+        && data.location is string
+        && data.experience is string
+        && data.email is string
+        && data.whatsapp is string
+        && data.education is string
+        && data.university is string
+        && data.previousEducation is string
+        && data.skills is list
+        && data.services is list
+        && data.portfolioCategories is list
+        && data.updatedAt is timestamp
+        && (!('portfolioDefaultsSeeded' in data)
+          || data.portfolioDefaultsSeeded is bool);
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId);
       allow list, delete: if false;
-      allow create, update: if isOwner(userId)
-        && request.resource.data.keys().hasAll(['accountType'])
-        && request.resource.data.keys().hasOnly(['accountType', 'updatedAt'])
-        && validProfileType(request.resource.data.accountType);
+
+      allow create: if isOwner(userId)
+        && validAccountDocument(request.resource.data);
+      allow update: if isOwner(userId)
+        && validAccountDocument(request.resource.data)
+        && request.resource.data.accountType == resource.data.accountType;
 
       match /profiles/{profileType} {
         allow read: if isOwner(userId)
@@ -25,7 +86,7 @@ service cloud.firestore {
         allow create, update: if isOwner(userId)
           && validProfileType(profileType)
           && get(/databases/$(database)/documents/users/$(userId)).data.accountType == profileType
-          && request.resource.data.accountType == profileType;
+          && validProfileDocument(request.resource.data, profileType);
         allow delete: if false;
       }
     }
