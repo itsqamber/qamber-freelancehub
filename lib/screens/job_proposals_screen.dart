@@ -27,8 +27,16 @@ class _JobProposalsScreenState extends State<JobProposalsScreen> {
   }
 
   Future<void> _reload() async {
-    setState(() => _proposals = _service.loadProposalsForJob(widget.job.id));
-    await _proposals;
+    if (!mounted) return;
+    final pendingProposals = _service.loadProposalsForJob(widget.job.id);
+    setState(() {
+      _proposals = pendingProposals;
+    });
+    try {
+      await pendingProposals;
+    } catch (_) {
+      // FutureBuilder presents the load error and its retry action.
+    }
   }
 
   Future<void> _setStatus(JobProposal proposal, ProposalStatus status) async {
@@ -42,9 +50,10 @@ class _JobProposalsScreenState extends State<JobProposalsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('Proposal ${status.name}.')));
-        setState(
-          () => _proposals = _service.loadProposalsForJob(widget.job.id),
-        );
+        final pendingProposals = _service.loadProposalsForJob(widget.job.id);
+        setState(() {
+          _proposals = pendingProposals;
+        });
       }
     } catch (_) {
       if (mounted) {

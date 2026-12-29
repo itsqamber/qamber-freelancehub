@@ -37,15 +37,24 @@ class _JobsScreenState extends State<JobsScreen> {
       _isClient ? _jobs.loadMyJobs() : _jobs.loadOpenJobs();
 
   Future<void> _refresh() async {
-    setState(() => _loadingJobs = _loadJobs());
-    await _loadingJobs;
+    if (!mounted) return;
+    final pendingJobs = _loadJobs();
+    setState(() {
+      _loadingJobs = pendingJobs;
+    });
+    try {
+      await pendingJobs;
+    } catch (_) {
+      // FutureBuilder presents the load error and its retry action.
+    }
   }
 
   Future<void> _createJob() async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(builder: (_) => const JobEditorScreen()),
     );
-    if (changed == true) await _refresh();
+    if (!mounted || changed != true) return;
+    await _refresh();
   }
 
   Future<void> _openJob(JobPost job) async {
@@ -55,7 +64,8 @@ class _JobsScreenState extends State<JobsScreen> {
             JobDetailScreen(job: job, accountType: widget.accountType),
       ),
     );
-    if (changed == true) await _refresh();
+    if (!mounted || changed != true) return;
+    await _refresh();
   }
 
   List<JobPost> _filterJobs(

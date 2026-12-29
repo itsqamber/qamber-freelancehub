@@ -45,10 +45,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(builder: (_) => JobEditorScreen(job: _job)),
     );
-    if (changed == true && mounted) {
-      setState(() {});
-      Navigator.of(context).pop(true);
-    }
+    if (!mounted || changed != true) return;
+    Navigator.of(context).pop(true);
   }
 
   Future<void> _closeJob() async {
@@ -71,7 +69,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (!mounted || confirmed != true) return;
     setState(() => _closing = true);
     try {
       await _service.closeJob(_job.id);
@@ -93,9 +91,11 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     final submitted = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(builder: (_) => ProposalFormScreen(job: _job)),
     );
-    if (submitted == true && mounted) {
-      setState(() => _proposal = _service.loadMyProposal(_job.id));
-    }
+    if (!mounted || submitted != true) return;
+    final pendingProposal = _service.loadMyProposal(_job.id);
+    setState(() {
+      _proposal = pendingProposal;
+    });
   }
 
   @override
