@@ -69,6 +69,136 @@ service cloud.firestore {
           || data.portfolioDefaultsSeeded is bool);
     }
 
+    function accountTypeForCurrentUser() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid))
+        .data.accountType;
+    }
+
+    function isClient() {
+      return request.auth != null && accountTypeForCurrentUser() == 'client';
+    }
+
+    function isFreelancer() {
+      return request.auth != null && accountTypeForCurrentUser() == 'freelancer';
+    }
+
+    function validJob(data) {
+      return data.keys().hasAll([
+          'clientId',
+          'title',
+          'description',
+          'category',
+          'budget',
+          'budgetType',
+          'deadline',
+          'requiredSkills',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'clientId',
+          'title',
+          'description',
+          'category',
+          'budget',
+          'budgetType',
+          'deadline',
+          'requiredSkills',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.clientId is string
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 100
+        && data.description is string
+        && data.description.size() > 0
+        && data.description.size() <= 10000
+        && data.category is string
+        && data.category.size() > 0
+        && data.budget is number
+        && data.budget > 0
+        && data.budget <= 1000000000
+        && (data.budgetType == 'fixed' || data.budgetType == 'hourly')
+        && data.deadline is timestamp
+        && validSkillList(data.requiredSkills)
+        && (data.status == 'open' || data.status == 'closed')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validProposal(data, jobId, freelancerId) {
+      return data.keys().hasAll([
+          'jobId',
+          'freelancerId',
+          'coverLetter',
+          'proposedPrice',
+          'deliveryDays',
+          'submittedAt',
+          'status'
+        ])
+        && data.keys().hasOnly([
+          'jobId',
+          'freelancerId',
+          'coverLetter',
+          'proposedPrice',
+          'deliveryDays',
+          'submittedAt',
+          'status',
+          'updatedAt'
+        ])
+        && data.jobId == jobId
+        && data.freelancerId == freelancerId
+        && data.coverLetter is string
+        && data.coverLetter.size() > 0
+        && data.coverLetter.size() <= 5000
+        && data.proposedPrice is number
+        && data.proposedPrice > 0
+        && data.proposedPrice <= 1000000000
+        && data.deliveryDays is int
+        && data.deliveryDays >= 1
+        && data.deliveryDays <= 3650
+        && data.submittedAt is timestamp
+        && (data.status == 'pending'
+          || data.status == 'accepted'
+          || data.status == 'rejected')
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function validSkillList(skills) {
+      return skills is list
+        && skills.size() <= 20
+        && (skills.size() < 1 || skills[0] is string)
+        && (skills.size() < 2 || skills[1] is string)
+        && (skills.size() < 3 || skills[2] is string)
+        && (skills.size() < 4 || skills[3] is string)
+        && (skills.size() < 5 || skills[4] is string)
+        && (skills.size() < 6 || skills[5] is string)
+        && (skills.size() < 7 || skills[6] is string)
+        && (skills.size() < 8 || skills[7] is string)
+        && (skills.size() < 9 || skills[8] is string)
+        && (skills.size() < 10 || skills[9] is string)
+        && (skills.size() < 11 || skills[10] is string)
+        && (skills.size() < 12 || skills[11] is string)
+        && (skills.size() < 13 || skills[12] is string)
+        && (skills.size() < 14 || skills[13] is string)
+        && (skills.size() < 15 || skills[14] is string)
+        && (skills.size() < 16 || skills[15] is string)
+        && (skills.size() < 17 || skills[16] is string)
+        && (skills.size() < 18 || skills[17] is string)
+        && (skills.size() < 19 || skills[18] is string)
+        && (skills.size() < 20 || skills[19] is string);
+    }
+
+    function isJobOwner(jobId) {
+      return isClient()
+        && exists(/databases/$(database)/documents/jobs/$(jobId))
+        && get(/databases/$(database)/documents/jobs/$(jobId)).data.clientId
+          == request.auth.uid;
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId);
       allow list, delete: if false;
@@ -87,6 +217,88 @@ service cloud.firestore {
           && validProfileType(profileType)
           && get(/databases/$(database)/documents/users/$(userId)).data.accountType == profileType
           && validProfileDocument(request.resource.data, profileType);
+        allow delete: if false;
+      }
+    }
+
+    match /jobs/{jobId} {
+      allow get, list: if (isClient()
+          && resource.data.clientId == request.auth.uid)
+        || (isFreelancer() && resource.data.status == 'open');
+
+      allow create: if isClient()
+        && request.resource.data.clientId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.deadline > request.time
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && validJob(request.resource.data);
+
+      allow update: if isClient()
+        && resource.data.clientId == request.auth.uid
+        && resource.data.status == 'open'
+        && request.resource.data.clientId == resource.data.clientId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.status in ['open', 'closed']
+        && (request.resource.data.status == 'closed'
+          || request.resource.data.deadline > request.time)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title',
+          'description',
+          'category',
+          'budget',
+          'budgetType',
+          'deadline',
+          'requiredSkills',
+          'status',
+          'updatedAt'
+        ])
+        && validJob(request.resource.data);
+
+      allow delete: if false;
+
+      match /proposals/{freelancerId} {
+        allow get, list: if isJobOwner(jobId)
+          || (isFreelancer() && freelancerId == request.auth.uid);
+
+        allow create: if isFreelancer()
+          && freelancerId == request.auth.uid
+          && exists(/databases/$(database)/documents/jobs/$(jobId))
+          && get(/databases/$(database)/documents/jobs/$(jobId)).data.status
+            == 'open'
+          && get(/databases/$(database)/documents/jobs/$(jobId)).data.clientId
+            != request.auth.uid
+          && validProposal(request.resource.data, jobId, freelancerId)
+          && request.resource.data.status == 'pending'
+          && request.resource.data.submittedAt == request.time;
+
+        allow update: if validProposal(
+            request.resource.data,
+            jobId,
+            freelancerId
+          )
+          && request.resource.data.jobId == resource.data.jobId
+          && request.resource.data.freelancerId == resource.data.freelancerId
+          && request.resource.data.submittedAt == resource.data.submittedAt
+          && request.resource.data.updatedAt == request.time
+          && ((isJobOwner(jobId)
+              && resource.data.status == 'pending'
+              && request.resource.data.status in ['accepted', 'rejected']
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'updatedAt']))
+            || (isFreelancer()
+              && freelancerId == request.auth.uid
+              && resource.data.status == 'pending'
+              && request.resource.data.status == 'pending'
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly([
+                  'coverLetter',
+                  'proposedPrice',
+                  'deliveryDays',
+                  'updatedAt'
+                ])));
+
         allow delete: if false;
       }
     }
