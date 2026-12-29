@@ -1,0 +1,73 @@
+﻿# Flutter and Dart generated files
+.dart_tool/
+.pub-cache/
+.pub/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+coverage/
+**/doc/api/
+.widget_preview/
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Android local and generated files
+android/.gradle/
+android/local.properties
+android/key.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/app/.cxx/
+**/*.apk
+**/*.aab
+
+# iOS and macOS generated files
+**/Pods/
+**/.symlinks/
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Flutter/ephemeral/
+macos/Flutter/ephemeral/
+
+# Linux and Windows generated files
+linux/flutter/ephemeral/
+windows/flutter/ephemeral/
+windows/runner/Debug/
+windows/runner/Release/
+
+# Signing keys and certificates
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.p8
+*.mobileprovision
+*.provisionprofile
+*.certSigningRequest
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+**/key.properties
+**/serviceAccountKey.json
+**/*service-account*.json
+**/*credentials*.json
+
+# Temporary and operating system files
+*.log
+*.tmp
+*.bak
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini

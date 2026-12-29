@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1016250138304",
+    "project_id": "qamber-workspace",
+    "storage_bucket": "qamber-workspace.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1016250138304:android:4f380f38cad9ff867df725",
+        "android_client_info": {
+          "package_name": "com.qamber.freelancehub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBpeKJdUPUgqMBnMpGekRIbMiNIkvf3wLo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
