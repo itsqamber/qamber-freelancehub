@@ -71,3 +71,6 @@ windows/runner/Release/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Kotlin compiler cache
+**/.kotlin/
