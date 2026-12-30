@@ -6,6 +6,7 @@ import '../models/chat_conversation.dart';
 import '../models/chat_message.dart';
 import '../services/chat_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/empty_state.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({required this.conversation, super.key});
@@ -91,7 +92,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (snapshot.hasError) {
-                    return _messageState(
+                    return EmptyStateView(
                       icon: Icons.cloud_off_rounded,
                       title: 'Messages could not be loaded',
                       body: 'Check your connection and try again.',
@@ -104,7 +105,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   }
                   final messages = snapshot.data ?? const <ChatMessage>[];
                   if (messages.isEmpty) {
-                    return _messageState(
+                    return const EmptyStateView(
                       icon: Icons.forum_outlined,
                       title: 'Start the conversation',
                       body: 'Send a message to discuss this accepted proposal.',
@@ -184,35 +185,6 @@ class _ChatScreenState extends State<ChatScreen> {
     ),
   );
 
-  Widget _messageState({
-    required IconData icon,
-    required String title,
-    required String body,
-    Widget? action,
-  }) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: AppTheme.blue, size: 44),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppTheme.navy,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(body, textAlign: TextAlign.center),
-          ?action,
-        ],
-      ),
-    ),
-  );
 }
 
 class _MessageBubble extends StatelessWidget {

@@ -7,6 +7,7 @@ import '../models/job_proposal.dart';
 import '../services/chat_service.dart';
 import '../services/job_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/empty_state.dart';
 import 'chat_screen.dart';
 import 'job_editor_screen.dart';
 import 'job_proposals_screen.dart';
@@ -224,28 +225,53 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (snapshot.hasError) {
-                    return const Text(
-                      'Proposal status could not be checked. Refresh and try again.',
-                      style: TextStyle(color: Colors.red),
+                    return EmptyStateView(
+                      icon: Icons.cloud_off_rounded,
+                      title: 'Proposal status unavailable',
+                      body: 'Refresh and try again.',
                     );
                   }
                   final proposal = snapshot.data;
                   if (proposal != null) {
+                    final statusColor = switch (proposal.status) {
+                      ProposalStatus.accepted => const Color(0xFF258052),
+                      ProposalStatus.rejected => const Color(0xFFB42336),
+                      ProposalStatus.pending => AppTheme.blue,
+                    };
+                    final statusBg = switch (proposal.status) {
+                      ProposalStatus.accepted => const Color(0xFFE8F7EF),
+                      ProposalStatus.rejected => const Color(0xFFFFEFF0),
+                      ProposalStatus.pending => AppTheme.paleBlue,
+                    };
+                    final statusIcon = switch (proposal.status) {
+                      ProposalStatus.accepted =>
+                        Icons.check_circle_outline_rounded,
+                      ProposalStatus.rejected => Icons.cancel_outlined,
+                      ProposalStatus.pending => Icons.hourglass_top_rounded,
+                    };
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Container(
                           padding: const EdgeInsets.all(15),
                           decoration: BoxDecoration(
-                            color: AppTheme.paleBlue,
+                            color: statusBg,
                             borderRadius: BorderRadius.circular(15),
                           ),
-                          child: Text(
-                            'You submitted a proposal. Status: ${proposal.status.name}.',
-                            style: const TextStyle(
-                              color: AppTheme.navy,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          child: Row(
+                            children: [
+                              Icon(statusIcon, color: statusColor, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Your proposal: ${proposal.status.name}.',
+                                  style: TextStyle(
+                                    color: statusColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         if (proposal.status == ProposalStatus.accepted) ...[

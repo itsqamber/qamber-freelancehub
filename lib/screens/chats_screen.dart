@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/chat_conversation.dart';
 import '../services/chat_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/empty_state.dart';
 import 'chat_screen.dart';
 
 class ChatsScreen extends StatefulWidget {
@@ -59,7 +60,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return _state(
+          return EmptyStateView(
             icon: Icons.cloud_off_rounded,
             title: 'Chats could not be loaded',
             body: 'Check your connection and try again.',
@@ -72,7 +73,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
         }
         final conversations = snapshot.data ?? const <ChatConversation>[];
         if (conversations.isEmpty) {
-          return _state(
+          return const EmptyStateView(
             icon: Icons.forum_outlined,
             title: 'No chats yet',
             body: 'Chats for accepted proposals will appear here.',
@@ -109,10 +110,33 @@ class _ChatsScreenState extends State<ChatsScreen> {
                   conversation.lastMessage.isEmpty
                       ? 'Accepted proposal conversation'
                       : conversation.lastMessage,
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: SizedBox(
+                  width: 56,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (conversation.lastMessageAt != null)
+                        Text(
+                          _timeLabel(conversation.lastMessageAt!),
+                          style: const TextStyle(
+                            color: AppTheme.muted,
+                            fontSize: 11,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      const SizedBox(height: 4),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppTheme.muted,
+                        size: 18,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             );
           },
@@ -121,33 +145,16 @@ class _ChatsScreenState extends State<ChatsScreen> {
     ),
   );
 
-  Widget _state({
-    required IconData icon,
-    required String title,
-    required String body,
-    Widget? action,
-  }) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: AppTheme.blue, size: 46),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppTheme.navy,
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(body, textAlign: TextAlign.center),
-          ?action,
-        ],
-      ),
-    ),
-  );
+}
+
+String _timeLabel(DateTime value) {
+  final now = DateTime.now();
+  final diff = now.difference(value);
+  if (diff.inMinutes < 1) return 'Just now';
+  if (diff.inHours < 1) return '${diff.inMinutes}m ago';
+  if (diff.inDays < 1) return '${diff.inHours}h ago';
+  if (diff.inDays < 7) return '${diff.inDays}d ago';
+  final day = value.day.toString().padLeft(2, '0');
+  final month = value.month.toString().padLeft(2, '0');
+  return '$day/$month/${value.year}';
 }

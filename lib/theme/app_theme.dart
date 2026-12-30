@@ -13,6 +13,18 @@ abstract final class AppTheme {
     useMaterial3: true,
     colorScheme: ColorScheme.fromSeed(seedColor: blue).copyWith(primary: blue),
     scaffoldBackgroundColor: page,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: page,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 1,
+      titleTextStyle: TextStyle(
+        color: navy,
+        fontSize: 18,
+        fontWeight: FontWeight.w800,
+      ),
+      iconTheme: IconThemeData(color: navy),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,

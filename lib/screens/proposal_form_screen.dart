@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/job_post.dart';
 import '../services/job_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth_components.dart';
 
 class ProposalFormScreen extends StatefulWidget {
   const ProposalFormScreen({required this.job, super.key});
@@ -132,7 +133,7 @@ class _ProposalFormScreenState extends State<ProposalFormScreen> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(_error!, style: const TextStyle(color: Colors.red)),
+                AuthNotice(message: _error!),
               ],
               const SizedBox(height: 20),
               SizedBox(

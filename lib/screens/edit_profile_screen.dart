@@ -106,14 +106,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Edit profile'),
-      actions: [
-        TextButton.icon(
-          onPressed: _save,
-          icon: const Icon(Icons.save_outlined),
-          label: const Text('Save'),
-        ),
-        const SizedBox(width: 8),
-      ],
     ),
     body: SafeArea(
       child: Form(

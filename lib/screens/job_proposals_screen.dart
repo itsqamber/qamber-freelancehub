@@ -6,6 +6,7 @@ import '../models/job_proposal.dart';
 import '../services/chat_service.dart';
 import '../services/job_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/empty_state.dart';
 import 'chat_screen.dart';
 
 class JobProposalsScreen extends StatefulWidget {
@@ -104,7 +105,7 @@ class _JobProposalsScreenState extends State<JobProposalsScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return _emptyState(
+            return EmptyStateView(
               icon: Icons.cloud_off_rounded,
               title: 'Proposals could not be loaded',
               body: 'Check your connection and try again.',
@@ -117,7 +118,7 @@ class _JobProposalsScreenState extends State<JobProposalsScreen> {
           }
           final proposals = snapshot.data ?? const <JobProposal>[];
           if (proposals.isEmpty) {
-            return _emptyState(
+            return EmptyStateView(
               icon: Icons.inbox_outlined,
               title: 'No proposals yet',
               body: 'New freelancer proposals for this job will appear here.',
@@ -147,35 +148,6 @@ class _JobProposalsScreenState extends State<JobProposalsScreen> {
     );
   }
 
-  Widget _emptyState({
-    required IconData icon,
-    required String title,
-    required String body,
-    Widget? action,
-  }) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: AppTheme.blue, size: 45),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppTheme.navy,
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(body, textAlign: TextAlign.center),
-          if (action != null) ...[const SizedBox(height: 10), action],
-        ],
-      ),
-    ),
-  );
 }
 
 class _ProposalCard extends StatelessWidget {

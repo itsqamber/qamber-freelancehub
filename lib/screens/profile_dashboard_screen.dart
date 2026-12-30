@@ -309,77 +309,24 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
           const SizedBox(height: 15),
           _completionCard(profile),
           const SizedBox(height: 15),
-          SizedBox(
-            height: 50,
-            child: FilledButton.icon(
-              onPressed: _saving ? null : _editProfile,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.edit_outlined),
-              label: Text(_saving ? 'Saving profile...' : 'Edit profile'),
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 50,
-            child: OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => JobsScreen(accountType: profile.accountType),
-                ),
-              ),
-              icon: Icon(
-                profile.accountType == AccountType.client
-                    ? Icons.post_add_rounded
-                    : Icons.search_rounded,
-              ),
-              label: Text(
-                profile.accountType == AccountType.client
-                    ? 'Manage job posts'
-                    : 'Browse open jobs',
+          _QuickActions(
+            profile: profile,
+            saving: _saving,
+            onEditProfile: _editProfile,
+            onJobs: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => JobsScreen(accountType: profile.accountType),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 50,
-            child: OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(builder: (_) => const ChatsScreen()),
-              ),
-              icon: const Icon(Icons.forum_outlined),
-              label: const Text('Chats'),
+            onChats: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(builder: (_) => const ChatsScreen()),
             ),
-          ),
-          const SizedBox(height: 10),
-          StreamBuilder<int>(
-            stream: _notifications.watchUnreadCount(),
-            builder: (context, snapshot) {
-              final unread = snapshot.data ?? 0;
-              return SizedBox(
-                height: 50,
-                child: OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const NotificationsScreen(),
-                    ),
-                  ),
-                  icon: Badge(
-                    isLabelVisible: unread > 0,
-                    label: Text('$unread'),
-                    child: const Icon(Icons.notifications_outlined),
-                  ),
-                  label: const Text('Notifications'),
-                ),
-              );
-            },
+            onNotifications: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const NotificationsScreen(),
+              ),
+            ),
+            notificationStream: _notifications.watchUnreadCount(),
           ),
           const SizedBox(height: 18),
           _detailsSection('Profile details', Icons.person_outline_rounded, [
@@ -680,4 +627,135 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
       ],
     ),
   );
+}
+
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({
+    required this.profile,
+    required this.saving,
+    required this.onEditProfile,
+    required this.onJobs,
+    required this.onChats,
+    required this.onNotifications,
+    required this.notificationStream,
+  });
+
+  final AccountProfile profile;
+  final bool saving;
+  final VoidCallback onEditProfile;
+  final VoidCallback onJobs;
+  final VoidCallback onChats;
+  final VoidCallback onNotifications;
+  final Stream<int> notificationStream;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<int>(
+      stream: notificationStream,
+      builder: (context, snapshot) {
+        final unread = snapshot.data ?? 0;
+        final isClient = profile.accountType == AccountType.client;
+        final items = [
+          _ActionItem(
+            icon: saving
+                ? Icons.hourglass_top_rounded
+                : Icons.edit_outlined,
+            label: saving ? 'Saving...' : 'Edit profile',
+            onTap: saving ? null : onEditProfile,
+            filled: true,
+          ),
+          _ActionItem(
+            icon: isClient ? Icons.post_add_rounded : Icons.search_rounded,
+            label: isClient ? 'Manage jobs' : 'Browse jobs',
+            onTap: onJobs,
+          ),
+          _ActionItem(
+            icon: Icons.forum_outlined,
+            label: 'Chats',
+            onTap: onChats,
+          ),
+          _ActionItem(
+            icon: Icons.notifications_outlined,
+            label: 'Notifications',
+            onTap: onNotifications,
+            badgeCount: unread,
+          ),
+        ];
+
+        return GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          childAspectRatio: 2.4,
+          children: items,
+        );
+      },
+    );
+  }
+}
+
+class _ActionItem extends StatelessWidget {
+  const _ActionItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.filled = false,
+    this.badgeCount = 0,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool filled;
+  final int badgeCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = filled ? AppTheme.blue : Colors.white;
+    final fg = filled ? Colors.white : AppTheme.navy;
+    final iconColor = filled ? Colors.white : AppTheme.blue;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+        border: filled ? null : Border.all(color: AppTheme.border),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Badge(
+                  isLabelVisible: badgeCount > 0,
+                  label: Text('$badgeCount'),
+                  child: Icon(icon, color: iconColor, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: fg,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

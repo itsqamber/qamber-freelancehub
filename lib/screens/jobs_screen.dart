@@ -5,6 +5,7 @@ import '../models/account_type.dart';
 import '../models/job_post.dart';
 import '../services/job_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/empty_state.dart';
 import 'job_detail_screen.dart';
 import 'job_editor_screen.dart';
 
@@ -26,6 +27,21 @@ class _JobsScreenState extends State<JobsScreen> {
   String _category = 'All categories';
 
   bool get _isClient => widget.accountType == AccountType.client;
+
+  bool get _hasActiveFilters =>
+      _searchController.text.trim().isNotEmpty ||
+      _minimumController.text.trim().isNotEmpty ||
+      _maximumController.text.trim().isNotEmpty ||
+      _category != 'All categories';
+
+  void _clearFilters() {
+    setState(() {
+      _searchController.clear();
+      _minimumController.clear();
+      _maximumController.clear();
+      _category = 'All categories';
+    });
+  }
 
   @override
   void initState() {
@@ -124,7 +140,7 @@ class _JobsScreenState extends State<JobsScreen> {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
-              return _message(
+              return EmptyStateView(
                 icon: Icons.cloud_off_rounded,
                 title: 'Jobs could not be loaded',
                 body: 'Check your connection and try again.',
@@ -137,7 +153,7 @@ class _JobsScreenState extends State<JobsScreen> {
             }
             final allJobs = snapshot.data ?? const <JobPost>[];
             if (allJobs.isEmpty) {
-              return _message(
+              return EmptyStateView(
                 icon: _isClient ? Icons.post_add_rounded : Icons.work_outline,
                 title: _isClient ? 'No jobs posted yet' : 'No open jobs yet',
                 body: _isClient
@@ -170,9 +186,16 @@ class _JobsScreenState extends State<JobsScreen> {
                     TextField(
                       controller: _searchController,
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search_rounded),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search_rounded),
                         labelText: 'Search jobs or skills',
+                        suffixIcon: _hasActiveFilters
+                            ? IconButton(
+                                tooltip: 'Clear filters',
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: _clearFilters,
+                              )
+                            : null,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -227,13 +250,14 @@ class _JobsScreenState extends State<JobsScreen> {
                     const SizedBox(height: 14),
                   ],
                   if (filteredJobs.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 48),
-                      child: Center(
-                        child: Text(
-                          'No jobs match those filters.',
-                          style: TextStyle(color: AppTheme.muted),
-                        ),
+                    EmptyStateView(
+                      icon: Icons.search_off_rounded,
+                      title: 'No matching jobs',
+                      body: 'Try adjusting your filters.',
+                      action: TextButton.icon(
+                        onPressed: _clearFilters,
+                        icon: const Icon(Icons.close_rounded),
+                        label: const Text('Clear filters'),
                       ),
                     )
                   else
@@ -252,35 +276,6 @@ class _JobsScreenState extends State<JobsScreen> {
     );
   }
 
-  Widget _message({
-    required IconData icon,
-    required String title,
-    required String body,
-    Widget? action,
-  }) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: AppTheme.blue, size: 48),
-          const SizedBox(height: 14),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppTheme.navy,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(body, textAlign: TextAlign.center),
-          if (action != null) ...[const SizedBox(height: 18), action],
-        ],
-      ),
-    ),
-  );
 }
 
 class _JobCard extends StatelessWidget {
@@ -341,10 +336,30 @@ class _JobCard extends StatelessWidget {
                 ],
               ),
               if (job.requiredSkills.isNotEmpty) ...[
-                const SizedBox(height: 11),
-                Text(
-                  job.requiredSkills.take(5).join(' · '),
-                  style: const TextStyle(color: AppTheme.blue, fontSize: 12),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: job.requiredSkills
+                      .take(5)
+                      .map(
+                        (skill) => Chip(
+                          label: Text(
+                            skill,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.navy,
+                            ),
+                          ),
+                          backgroundColor: AppTheme.paleBlue,
+                          side: BorderSide.none,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          padding: EdgeInsets.zero,
+                        ),
+                      )
+                      .toList(),
                 ),
               ],
             ],

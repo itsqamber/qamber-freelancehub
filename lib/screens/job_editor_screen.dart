@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/job_post.dart';
 import '../services/job_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth_components.dart';
 
 class JobEditorScreen extends StatefulWidget {
   const JobEditorScreen({this.job, super.key});
@@ -235,10 +236,7 @@ class _JobEditorScreenState extends State<JobEditorScreen> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: 10),
-                Text(
-                  _error!,
-                  style: const TextStyle(color: Colors.red, height: 1.35),
-                ),
+                AuthNotice(message: _error!),
               ],
               const SizedBox(height: 20),
               SizedBox(

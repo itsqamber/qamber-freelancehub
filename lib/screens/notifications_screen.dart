@@ -1,4 +1,3 @@
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../models/app_notification.dart';
@@ -6,6 +5,7 @@ import '../models/chat_conversation.dart';
 import '../services/chat_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/empty_state.dart';
 import 'chat_screen.dart';
 import 'job_detail_screen.dart';
 import '../models/account_type.dart';
@@ -22,6 +22,7 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   final _service = NotificationService();
   late Stream<List<AppNotification>> _notifications;
+  bool _hasUnread = false;
 
   @override
   void initState() {
@@ -111,10 +112,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
-          TextButton(
-            onPressed: _markAllRead,
-            child: const Text('Mark all read'),
-          ),
+          if (_hasUnread)
+            TextButton(
+              onPressed: _markAllRead,
+              child: const Text('Mark all read'),
+            ),
         ],
       ),
       body: StreamBuilder<List<AppNotification>>(
@@ -124,7 +126,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return _empty(
+            return EmptyStateView(
               icon: Icons.cloud_off_rounded,
               title: 'Notifications could not be loaded',
               body: 'Check your connection and try again.',
@@ -137,16 +139,28 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           }
           final items = snapshot.data ?? const <AppNotification>[];
           if (items.isEmpty) {
-            return _empty(
+            // Clear the unread flag if it was set before.
+            if (_hasUnread) {
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) { if (mounted) setState(() => _hasUnread = false); },
+              );
+            }
+            return const EmptyStateView(
               icon: Icons.notifications_none_rounded,
               title: 'No notifications yet',
               body: 'Activity on your jobs and chats will appear here.',
             );
           }
+          final hasUnread = items.any((n) => !n.isRead);
+          if (hasUnread != _hasUnread) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) { if (mounted) setState(() => _hasUnread = hasUnread); },
+            );
+          }
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, index) =>
                 _NotificationTile(item: items[index], onTap: _onTap),
           );
@@ -154,36 +168,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ),
     );
   }
-
-  Widget _empty({
-    required IconData icon,
-    required String title,
-    required String body,
-    Widget? action,
-  }) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: AppTheme.blue, size: 46),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppTheme.navy,
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(body, textAlign: TextAlign.center),
-          if (action != null) ...[const SizedBox(height: 10), action],
-        ],
-      ),
-    ),
-  );
 }
 
 class _NotificationTile extends StatelessWidget {
