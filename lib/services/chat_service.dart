@@ -104,6 +104,24 @@ class ChatService {
       );
     }
 
+    final legacyChatId = ChatConversation.legacyIdFor(
+      jobId: jobId,
+      freelancerUid: freelancerUid,
+    );
+    if (legacyChatId != chatReference.id) {
+      try {
+        final legacyChat = await _chats.doc(legacyChatId).get();
+        final legacyData = legacyChat.data();
+        if (legacyData?['jobId'] == jobId &&
+            legacyData?['freelancerUid'] == freelancerUid &&
+            legacyData?['clientUid'] == initialClientUid) {
+          return ChatConversation.fromDocument(legacyChat);
+        }
+      } on FirebaseException catch (error) {
+        if (error.code != 'permission-denied') rethrow;
+      }
+    }
+
     return _firestore.runTransaction((transaction) async {
       final job = await transaction.get(jobReference);
       final proposal = await transaction.get(proposalReference);
@@ -146,6 +164,7 @@ class ChatService {
         'clientUid': conversation.clientUid,
         'freelancerUid': conversation.freelancerUid,
         'participantUids': conversation.participantUids,
+        'idVersion': 2,
         'lastMessage': '',
         'lastMessageId': '',
         'lastMessageAt': FieldValue.serverTimestamp(),

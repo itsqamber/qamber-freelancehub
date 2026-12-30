@@ -151,6 +151,11 @@ class JobService {
 
     final jobReference = _jobs.doc(jobId);
     final proposalReference = _proposal(jobId, _uid);
+    if ((await proposalReference.get()).exists) {
+      throw const JobServiceException(
+        'You have already submitted a proposal for this job.',
+      );
+    }
     await _firestore.runTransaction((transaction) async {
       final job = await transaction.get(jobReference);
       final existing = await transaction.get(proposalReference);
@@ -237,6 +242,7 @@ class JobService {
           'clientUid': clientUid,
           'freelancerUid': freelancerId,
           'participantUids': [clientUid, freelancerId],
+          'idVersion': 2,
           'lastMessage': '',
           'lastMessageId': '',
           'lastMessageAt': FieldValue.serverTimestamp(),

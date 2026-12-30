@@ -1,8 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ChatConversation {
-  static String idFor({required String jobId, required String freelancerUid}) =>
-      '${jobId}_$freelancerUid';
+  static String idFor({required String jobId, required String freelancerUid}) {
+    return '$jobId~$freelancerUid';
+  }
+
+  static String legacyIdFor({
+    required String jobId,
+    required String freelancerUid,
+  }) => '${jobId}_$freelancerUid';
 
   const ChatConversation({
     required this.id,

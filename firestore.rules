@@ -230,6 +230,7 @@ service cloud.firestore {
           'clientUid',
           'freelancerUid',
           'participantUids',
+          'idVersion',
           'lastMessage',
           'lastMessageId',
           'lastMessageAt',
@@ -241,7 +242,10 @@ service cloud.firestore {
         && data.clientUid is string
         && data.freelancerUid is string
         && data.clientUid != data.freelancerUid
-        && chatId == data.jobId + '_' + data.freelancerUid
+        && ((!('idVersion' in data)
+            && chatId == data.jobId + '_' + data.freelancerUid)
+          || (data.idVersion == 2
+            && chatId == data.jobId + '~' + data.freelancerUid))
         && data.participantUids is list
         && data.participantUids.size() == 2
         && data.participantUids.hasAll([
@@ -465,6 +469,7 @@ service cloud.firestore {
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 5000
+          && request.resource.data.text.matches('.*[^\\s\\p{Z}].*')
           && request.resource.data.createdAt == request.time
           && getAfter(/databases/$(database)/documents/chats/$(chatId)).data.lastMessageId
             == messageId

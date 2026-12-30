@@ -7,6 +7,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:freelancehub/auth_service.dart';
 import 'package:freelancehub/firebase_options.dart';
 import 'package:freelancehub/models/account_type.dart';
+import 'package:freelancehub/models/chat_conversation.dart';
 import 'package:freelancehub/services/chat_service.dart';
 import 'package:freelancehub/models/job_post.dart';
 import 'package:freelancehub/models/job_proposal.dart';
@@ -360,8 +361,8 @@ void main() {
         jobId: jobId,
         freelancerUid: secondFreelancerId,
       );
-      expect(clientFirstChat.id, '${jobId}_$firstFreelancerId');
-      expect(clientSecondChat.id, '${jobId}_$secondFreelancerId');
+      expect(clientFirstChat.id, '$jobId~$firstFreelancerId');
+      expect(clientSecondChat.id, '$jobId~$secondFreelancerId');
       expect(clientFirstChat.id, isNot(clientSecondChat.id));
       await expectLater(
         chats.sendMessage(chatId: clientFirstChat.id, text: '   '),
@@ -412,6 +413,7 @@ void main() {
         freelancerUid: firstFreelancerId,
       );
       expect(reopened.id, clientFirstChat.id);
+      expect(reopened.id, startsWith('$jobId~'));
       final freelancerChats = await chats.watchMyChats().first;
       expect(
         freelancerChats.map((conversation) => conversation.id),
@@ -466,6 +468,33 @@ void main() {
           ),
         ),
       );
+      final whitespace = ' \t\n\u00a0\u2003';
+      final chatReference = firestore.collection('chats').doc(reopened.id);
+      final whitespaceMessage = chatReference
+          .collection('messages')
+          .doc('whitespace-only');
+      final whitespaceBatch = firestore.batch()
+        ..set(whitespaceMessage, {
+          'senderUid': firstFreelancerId,
+          'text': whitespace,
+          'createdAt': FieldValue.serverTimestamp(),
+        })
+        ..update(chatReference, {
+          'lastMessage': whitespace,
+          'lastMessageId': whitespaceMessage.id,
+          'lastMessageAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      await expectLater(
+        whitespaceBatch.commit(),
+        throwsA(
+          isA<FirebaseException>().having(
+            (error) => error.code,
+            'code',
+            'permission-denied',
+          ),
+        ),
+      );
 
       await auth.signOut();
       await authService.login(email: client.email, password: client.password);
@@ -487,6 +516,80 @@ void main() {
       );
     },
   );
+
+  testWidgets('legacy conversation IDs remain usable', (tester) async {
+    final client = await createAccount(AccountType.client);
+    final clientUid = auth.currentUser!.uid;
+    final jobId = await jobs.createJob(jobDraft(title: 'Legacy chat support'));
+
+    await auth.signOut();
+    final freelancer = await createAccount(AccountType.freelancer);
+    final freelancerId = auth.currentUser!.uid;
+    await jobs.submitProposal(
+      jobId: jobId,
+      coverLetter: 'I can complete this project.',
+      proposedPrice: 900,
+      deliveryDays: 12,
+    );
+
+    await auth.signOut();
+    await authService.login(email: client.email, password: client.password);
+    final jobReference = firestore.collection('jobs').doc(jobId);
+    final proposalReference = jobReference
+        .collection('proposals')
+        .doc(freelancerId);
+    final legacyChatId = ChatConversation.legacyIdFor(
+      jobId: jobId,
+      freelancerUid: freelancerId,
+    );
+    final legacyChatReference = firestore.collection('chats').doc(legacyChatId);
+    await firestore.runTransaction((transaction) async {
+      final job = await transaction.get(jobReference);
+      transaction.update(proposalReference, {
+        'status': ProposalStatus.accepted.name,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(legacyChatReference, {
+        'jobId': jobId,
+        'jobTitle': job.data()!['title'],
+        'clientUid': clientUid,
+        'freelancerUid': freelancerId,
+        'participantUids': [clientUid, freelancerId],
+        'lastMessage': '',
+        'lastMessageId': '',
+        'lastMessageAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+
+    final clientConversation = await chats.openChat(
+      jobId: jobId,
+      freelancerUid: freelancerId,
+    );
+    expect(clientConversation.id, legacyChatId);
+
+    await auth.signOut();
+    await authService.login(
+      email: freelancer.email,
+      password: freelancer.password,
+    );
+    final freelancerConversation = await chats.openChat(
+      jobId: jobId,
+      freelancerUid: freelancerId,
+    );
+    expect(freelancerConversation.id, legacyChatId);
+    await chats.sendMessage(
+      chatId: freelancerConversation.id,
+      text: 'This existing conversation is still active.',
+    );
+
+    await auth.signOut();
+    await authService.login(email: client.email, password: client.password);
+    final legacyMessages = await chats.watchMessages(legacyChatId).first;
+    expect(legacyMessages, hasLength(1));
+    expect(legacyMessages.single.senderUid, freelancerId);
+  });
 
   testWidgets('other clients cannot read or close another client job', (
     tester,
