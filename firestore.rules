@@ -199,6 +199,96 @@ service cloud.firestore {
           == request.auth.uid;
     }
 
+    function hasAcceptedProposal(jobId, freelancerId) {
+      return request.auth != null
+        && isFreelancer()
+        && exists(/databases/$(database)/documents/jobs/$(jobId)/proposals/$(freelancerId))
+        && get(/databases/$(database)/documents/jobs/$(jobId)/proposals/$(freelancerId)).data.jobId
+          == jobId
+        && get(/databases/$(database)/documents/jobs/$(jobId)/proposals/$(freelancerId)).data.freelancerId
+          == freelancerId
+        && get(/databases/$(database)/documents/jobs/$(jobId)/proposals/$(freelancerId)).data.status
+          == 'accepted';
+    }
+
+    function validChatShape(chatId, data) {
+      return data.keys().hasAll([
+          'jobId',
+          'jobTitle',
+          'clientUid',
+          'freelancerUid',
+          'participantUids',
+          'lastMessage',
+          'lastMessageId',
+          'lastMessageAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'jobId',
+          'jobTitle',
+          'clientUid',
+          'freelancerUid',
+          'participantUids',
+          'lastMessage',
+          'lastMessageId',
+          'lastMessageAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.jobId is string
+        && data.jobTitle is string
+        && data.clientUid is string
+        && data.freelancerUid is string
+        && data.clientUid != data.freelancerUid
+        && chatId == data.jobId + '_' + data.freelancerUid
+        && data.participantUids is list
+        && data.participantUids.size() == 2
+        && data.participantUids.hasAll([
+          data.clientUid,
+          data.freelancerUid
+        ])
+        && exists(/databases/$(database)/documents/jobs/$(data.jobId))
+        && get(/databases/$(database)/documents/jobs/$(data.jobId)).data.clientId
+          == data.clientUid;
+    }
+
+    function validChatIdentity(chatId, data) {
+      return validChatShape(chatId, data)
+        && exists(/databases/$(database)/documents/jobs/$(data.jobId)/proposals/$(data.freelancerUid))
+        && get(/databases/$(database)/documents/jobs/$(data.jobId)/proposals/$(data.freelancerUid)).data.jobId
+          == data.jobId
+        && get(/databases/$(database)/documents/jobs/$(data.jobId)/proposals/$(data.freelancerUid)).data.freelancerId
+          == data.freelancerUid
+        && get(/databases/$(database)/documents/jobs/$(data.jobId)/proposals/$(data.freelancerUid)).data.status
+          == 'accepted';
+    }
+
+    function validChatIdentityAfter(chatId, data) {
+      return validChatShape(chatId, data)
+        && existsAfter(/databases/$(database)/documents/jobs/$(data.jobId)/proposals/$(data.freelancerUid))
+        && getAfter(/databases/$(database)/documents/jobs/$(data.jobId)/proposals/$(data.freelancerUid)).data.jobId
+          == data.jobId
+        && getAfter(/databases/$(database)/documents/jobs/$(data.jobId)/proposals/$(data.freelancerUid)).data.freelancerId
+          == data.freelancerUid
+        && getAfter(/databases/$(database)/documents/jobs/$(data.jobId)/proposals/$(data.freelancerUid)).data.status
+          == 'accepted';
+    }
+
+    function canAccessChat(chatId, data) {
+      return request.auth != null
+        && validChatIdentity(chatId, data)
+        && ((request.auth.uid == data.clientUid && isClient())
+          || (request.auth.uid == data.freelancerUid && isFreelancer()));
+    }
+
+    function canCreateChat(chatId, data) {
+      return request.auth != null
+        && validChatIdentityAfter(chatId, data)
+        && ((request.auth.uid == data.clientUid && isClient())
+          || (request.auth.uid == data.freelancerUid && isFreelancer()));
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId);
       allow list, delete: if false;
@@ -222,8 +312,11 @@ service cloud.firestore {
     }
 
     match /jobs/{jobId} {
-      allow get, list: if (isClient()
-          && resource.data.clientId == request.auth.uid)
+      allow get: if (isClient() && resource.data.clientId == request.auth.uid)
+        || (isFreelancer() && resource.data.status == 'open')
+        || (resource.data.status == 'closed'
+          && hasAcceptedProposal(jobId, request.auth.uid));
+      allow list: if (isClient() && resource.data.clientId == request.auth.uid)
         || (isFreelancer() && resource.data.status == 'open');
 
       allow create: if isClient()
@@ -300,6 +393,87 @@ service cloud.firestore {
                 ])));
 
         allow delete: if false;
+      }
+    }
+
+    match /chats/{chatId} {
+      allow get: if canAccessChat(chatId, resource.data);
+      allow list: if request.auth != null
+        && isClient()
+        && resource.data.clientUid == request.auth.uid;
+      allow list: if request.auth != null
+        && isFreelancer()
+        && resource.data.freelancerUid == request.auth.uid;
+
+      allow create: if canCreateChat(chatId, request.resource.data)
+        && request.resource.data.jobTitle
+          == get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.title
+        && request.resource.data.lastMessage == ''
+        && request.resource.data.lastMessageId == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastMessageAt == request.time;
+
+      allow update: if canAccessChat(chatId, resource.data)
+        && canAccessChat(chatId, request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'lastMessage',
+          'lastMessageId',
+          'lastMessageAt',
+          'updatedAt'
+        ])
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastMessage.size() > 0
+        && request.resource.data.lastMessage.size() <= 5000
+        && request.resource.data.lastMessageId is string
+        && request.resource.data.lastMessageId != resource.data.lastMessageId
+        && request.resource.data.lastMessageAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(request.resource.data.lastMessageId))
+        && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(request.resource.data.lastMessageId)).data.senderUid
+          == request.auth.uid
+        && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(request.resource.data.lastMessageId)).data.text
+          == request.resource.data.lastMessage
+        && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(request.resource.data.lastMessageId)).data.createdAt
+          == request.time;
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get, list: if exists(/databases/$(database)/documents/chats/$(chatId))
+          && canAccessChat(
+            chatId,
+            get(/databases/$(database)/documents/chats/$(chatId)).data
+          );
+
+        allow create: if existsAfter(/databases/$(database)/documents/chats/$(chatId))
+          && canAccessChat(
+            chatId,
+            getAfter(/databases/$(database)/documents/chats/$(chatId)).data
+          )
+          && request.resource.data.keys().hasAll([
+            'senderUid',
+            'text',
+            'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'senderUid',
+            'text',
+            'createdAt'
+          ])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 5000
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/chats/$(chatId)).data.lastMessageId
+            == messageId
+          && getAfter(/databases/$(database)/documents/chats/$(chatId)).data.lastMessage
+            == request.resource.data.text
+          && getAfter(/databases/$(database)/documents/chats/$(chatId)).data.lastMessageAt
+            == request.time;
+
+        allow update, delete: if false;
       }
     }
   }

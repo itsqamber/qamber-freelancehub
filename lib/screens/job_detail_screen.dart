@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import '../models/account_type.dart';
 import '../models/job_post.dart';
 import '../models/job_proposal.dart';
+import '../services/chat_service.dart';
 import '../services/job_service.dart';
 import '../theme/app_theme.dart';
+import 'chat_screen.dart';
 import 'job_editor_screen.dart';
 import 'job_proposals_screen.dart';
 import 'proposal_form_screen.dart';
@@ -26,6 +28,7 @@ class JobDetailScreen extends StatefulWidget {
 
 class _JobDetailScreenState extends State<JobDetailScreen> {
   final _service = JobService();
+  final _chats = ChatService();
   late JobPost _job;
   late Future<JobProposal?> _proposal;
   var _closing = false;
@@ -96,6 +99,28 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     setState(() {
       _proposal = pendingProposal;
     });
+  }
+
+  Future<void> _openChat(JobProposal proposal) async {
+    try {
+      final conversation = await _chats.openChat(
+        jobId: _job.id,
+        freelancerUid: proposal.freelancerId,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => ChatScreen(conversation: conversation),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is ChatServiceException
+          ? error.message
+          : 'This conversation could not be opened. Check your connection.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
@@ -191,7 +216,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 icon: const Icon(Icons.inbox_outlined),
                 label: const Text('View proposals'),
               ),
-            ] else if (_job.status == JobStatus.open) ...[
+            ] else ...[
               FutureBuilder<JobProposal?>(
                 future: _proposal,
                 builder: (context, snapshot) {
@@ -206,19 +231,38 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                   }
                   final proposal = snapshot.data;
                   if (proposal != null) {
-                    return Container(
-                      padding: const EdgeInsets.all(15),
-                      decoration: BoxDecoration(
-                        color: AppTheme.paleBlue,
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Text(
-                        'You submitted a proposal. Status: ${proposal.status.name}.',
-                        style: const TextStyle(
-                          color: AppTheme.navy,
-                          fontWeight: FontWeight.w600,
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(15),
+                          decoration: BoxDecoration(
+                            color: AppTheme.paleBlue,
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: Text(
+                            'You submitted a proposal. Status: ${proposal.status.name}.',
+                            style: const TextStyle(
+                              color: AppTheme.navy,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
+                        if (proposal.status == ProposalStatus.accepted) ...[
+                          const SizedBox(height: 10),
+                          FilledButton.icon(
+                            onPressed: () => _openChat(proposal),
+                            icon: const Icon(Icons.chat_bubble_outline_rounded),
+                            label: const Text('Open chat'),
+                          ),
+                        ],
+                      ],
+                    );
+                  }
+                  if (_job.status != JobStatus.open) {
+                    return const Text(
+                      'This job is closed and is no longer accepting proposals.',
+                      style: TextStyle(color: AppTheme.muted),
                     );
                   }
                   return SizedBox(

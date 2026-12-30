@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 
 import '../models/job_post.dart';
 import '../models/job_proposal.dart';
+import '../services/chat_service.dart';
 import '../services/job_service.dart';
 import '../theme/app_theme.dart';
+import 'chat_screen.dart';
 
 class JobProposalsScreen extends StatefulWidget {
   const JobProposalsScreen({required this.job, super.key});
@@ -17,6 +19,7 @@ class JobProposalsScreen extends StatefulWidget {
 
 class _JobProposalsScreenState extends State<JobProposalsScreen> {
   final _service = JobService();
+  final _chats = ChatService();
   late Future<List<JobProposal>> _proposals;
   String? _updatingId;
 
@@ -68,6 +71,28 @@ class _JobProposalsScreenState extends State<JobProposalsScreen> {
     }
   }
 
+  Future<void> _openChat(JobProposal proposal) async {
+    try {
+      final conversation = await _chats.openChat(
+        jobId: widget.job.id,
+        freelancerUid: proposal.freelancerId,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => ChatScreen(conversation: conversation),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is ChatServiceException
+          ? error.message
+          : 'This conversation could not be opened. Check your connection.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -112,6 +137,7 @@ class _JobProposalsScreenState extends State<JobProposalsScreen> {
                       _setStatus(proposals[index], ProposalStatus.accepted),
                   onReject: () =>
                       _setStatus(proposals[index], ProposalStatus.rejected),
+                  onChat: () => _openChat(proposals[index]),
                 ),
               ),
             ),
@@ -158,12 +184,14 @@ class _ProposalCard extends StatelessWidget {
     required this.isUpdating,
     required this.onAccept,
     required this.onReject,
+    required this.onChat,
   });
 
   final JobProposal proposal;
   final bool isUpdating;
   final VoidCallback onAccept;
   final VoidCallback onReject;
+  final VoidCallback onChat;
 
   @override
   Widget build(BuildContext context) {
@@ -237,6 +265,17 @@ class _ProposalCard extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ],
+            if (proposal.status == ProposalStatus.accepted) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onChat,
+                  icon: const Icon(Icons.chat_bubble_outline_rounded),
+                  label: const Text('Open chat'),
+                ),
               ),
             ],
           ],

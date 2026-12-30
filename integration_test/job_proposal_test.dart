@@ -7,6 +7,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:freelancehub/auth_service.dart';
 import 'package:freelancehub/firebase_options.dart';
 import 'package:freelancehub/models/account_type.dart';
+import 'package:freelancehub/services/chat_service.dart';
 import 'package:freelancehub/models/job_post.dart';
 import 'package:freelancehub/models/job_proposal.dart';
 import 'package:freelancehub/services/job_service.dart';
@@ -20,6 +21,7 @@ void main() {
   late AuthService authService;
   late ProfileService profileService;
   late JobService jobs;
+  late ChatService chats;
   var sequence = 0;
 
   setUpAll(() async {
@@ -34,6 +36,7 @@ void main() {
     authService = AuthService(firebaseAuth: auth);
     profileService = ProfileService(auth: auth, firestore: firestore);
     jobs = JobService(auth: auth, firestore: firestore);
+    chats = ChatService(auth: auth, firestore: firestore);
   });
 
   setUp(() async => auth.signOut());
@@ -287,6 +290,203 @@ void main() {
       ProposalStatus.rejected,
     );
   });
+
+  testWidgets(
+    'accepted proposal pairs share separate chats and only participants can message',
+    (tester) async {
+      final client = await createAccount(AccountType.client);
+      final clientUid = auth.currentUser!.uid;
+      final jobId = await jobs.createJob(
+        jobDraft(title: 'Independent accepted proposal chats'),
+      );
+
+      await auth.signOut();
+      final firstFreelancer = await createAccount(AccountType.freelancer);
+      final firstFreelancerId = auth.currentUser!.uid;
+      await jobs.submitProposal(
+        jobId: jobId,
+        coverLetter: 'I can deliver this project.',
+        proposedPrice: 900,
+        deliveryDays: 12,
+      );
+
+      await auth.signOut();
+      await createAccount(AccountType.freelancer);
+      final secondFreelancerId = auth.currentUser!.uid;
+      await jobs.submitProposal(
+        jobId: jobId,
+        coverLetter: 'I can also deliver this project.',
+        proposedPrice: 950,
+        deliveryDays: 14,
+      );
+
+      await auth.signOut();
+      final pendingFreelancer = await createAccount(AccountType.freelancer);
+      final pendingFreelancerId = auth.currentUser!.uid;
+      await jobs.submitProposal(
+        jobId: jobId,
+        coverLetter: 'My proposal is not accepted.',
+        proposedPrice: 1000,
+        deliveryDays: 15,
+      );
+      await expectLater(
+        chats.openChat(jobId: jobId, freelancerUid: pendingFreelancerId),
+        throwsA(isA<ChatServiceException>()),
+      );
+
+      await auth.signOut();
+      await authService.login(email: client.email, password: client.password);
+      await jobs.setProposalStatus(
+        jobId: jobId,
+        freelancerId: firstFreelancerId,
+        status: ProposalStatus.accepted,
+      );
+      await jobs.setProposalStatus(
+        jobId: jobId,
+        freelancerId: secondFreelancerId,
+        status: ProposalStatus.accepted,
+      );
+      await jobs.setProposalStatus(
+        jobId: jobId,
+        freelancerId: pendingFreelancerId,
+        status: ProposalStatus.rejected,
+      );
+
+      final clientFirstChat = await chats.openChat(
+        jobId: jobId,
+        freelancerUid: firstFreelancerId,
+      );
+      final clientSecondChat = await chats.openChat(
+        jobId: jobId,
+        freelancerUid: secondFreelancerId,
+      );
+      expect(clientFirstChat.id, '${jobId}_$firstFreelancerId');
+      expect(clientSecondChat.id, '${jobId}_$secondFreelancerId');
+      expect(clientFirstChat.id, isNot(clientSecondChat.id));
+      await expectLater(
+        chats.sendMessage(chatId: clientFirstChat.id, text: '   '),
+        throwsA(isA<ChatServiceException>()),
+      );
+
+      await chats.sendMessage(
+        chatId: clientFirstChat.id,
+        text: 'Welcome to the project.',
+      );
+
+      await auth.signOut();
+      await authService.login(
+        email: pendingFreelancer.email,
+        password: pendingFreelancer.password,
+      );
+      await expectLater(
+        chats.openChat(jobId: jobId, freelancerUid: pendingFreelancerId),
+        throwsA(isA<ChatServiceException>()),
+      );
+      await expectLater(
+        firestore.collection('chats').doc(clientFirstChat.id).get(),
+        throwsA(
+          isA<FirebaseException>().having(
+            (error) => error.code,
+            'code',
+            'permission-denied',
+          ),
+        ),
+      );
+
+      await auth.signOut();
+      await authService.login(email: client.email, password: client.password);
+      await jobs.closeJob(jobId);
+      final clientChats = await chats.watchMyChats().first;
+      expect(
+        clientChats.map((conversation) => conversation.id),
+        containsAll([clientFirstChat.id, clientSecondChat.id]),
+      );
+
+      await auth.signOut();
+      await authService.login(
+        email: firstFreelancer.email,
+        password: firstFreelancer.password,
+      );
+      final reopened = await chats.openChat(
+        jobId: jobId,
+        freelancerUid: firstFreelancerId,
+      );
+      expect(reopened.id, clientFirstChat.id);
+      final freelancerChats = await chats.watchMyChats().first;
+      expect(
+        freelancerChats.map((conversation) => conversation.id),
+        contains(clientFirstChat.id),
+      );
+      await expectLater(
+        chats.openChat(jobId: jobId, freelancerUid: secondFreelancerId),
+        throwsA(isA<ChatServiceException>()),
+      );
+      await expectLater(
+        firestore.collection('chats').doc(clientSecondChat.id).get(),
+        throwsA(
+          isA<FirebaseException>().having(
+            (error) => error.code,
+            'code',
+            'permission-denied',
+          ),
+        ),
+      );
+      await expectLater(
+        firestore.collection('chats').doc(reopened.id).update({
+          'participantUids': [firstFreelancerId],
+        }),
+        throwsA(
+          isA<FirebaseException>().having(
+            (error) => error.code,
+            'code',
+            'permission-denied',
+          ),
+        ),
+      );
+      await chats.sendMessage(
+        chatId: reopened.id,
+        text: 'Thanks, I am ready to begin.',
+      );
+
+      await expectLater(
+        firestore
+            .collection('chats')
+            .doc(reopened.id)
+            .collection('messages')
+            .add({
+              'senderUid': clientUid,
+              'text': 'This sender UID is forged.',
+              'createdAt': FieldValue.serverTimestamp(),
+            }),
+        throwsA(
+          isA<FirebaseException>().having(
+            (error) => error.code,
+            'code',
+            'permission-denied',
+          ),
+        ),
+      );
+
+      await auth.signOut();
+      await authService.login(email: client.email, password: client.password);
+      final messages = await chats.watchMessages(clientFirstChat.id).first;
+      expect(messages, hasLength(2));
+      expect(messages.first.senderUid, firstFreelancerId);
+      expect(messages.last.senderUid, clientUid);
+      final conversationDocument = await firestore
+          .collection('chats')
+          .doc(clientFirstChat.id)
+          .get();
+      expect(
+        conversationDocument.data()!['lastMessage'],
+        'Thanks, I am ready to begin.',
+      );
+      expect(
+        conversationDocument.data()!['participantUids'],
+        containsAll([clientUid, firstFreelancerId]),
+      );
+    },
+  );
 
   testWidgets('other clients cannot read or close another client job', (
     tester,

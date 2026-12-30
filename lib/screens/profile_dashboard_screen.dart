@@ -9,6 +9,7 @@ import '../services/profile_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_components.dart';
 import 'edit_profile_screen.dart';
+import 'chats_screen.dart';
 import 'jobs_screen.dart';
 import 'welcome_screen.dart';
 
@@ -341,6 +342,17 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
                     ? 'Manage job posts'
                     : 'Browse open jobs',
               ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 50,
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(builder: (_) => const ChatsScreen()),
+              ),
+              icon: const Icon(Icons.forum_outlined),
+              label: const Text('Chats'),
             ),
           ),
           const SizedBox(height: 18),

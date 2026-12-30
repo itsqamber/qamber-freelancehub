@@ -1,0 +1,219 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/account_type.dart';
+import '../models/chat_conversation.dart';
+import '../models/chat_message.dart';
+
+class ChatService {
+  ChatService({FirebaseAuth? auth, FirebaseFirestore? firestore})
+    : _auth = auth ?? FirebaseAuth.instance,
+      _firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+
+  String get _uid {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      throw const ChatServiceException('Sign in to open a conversation.');
+    }
+    return uid;
+  }
+
+  CollectionReference<Map<String, dynamic>> get _chats =>
+      _firestore.collection('chats');
+
+  Future<AccountType> _accountType() async {
+    final user = await _firestore.collection('users').doc(_uid).get();
+    final value = user.data()?['accountType'];
+    for (final type in AccountType.values) {
+      if (value == type.name) return type;
+    }
+    throw const ChatServiceException(
+      'Your account type could not be verified.',
+    );
+  }
+
+  Stream<List<ChatConversation>> watchMyChats() {
+    final uid = _uid;
+    return Stream.fromFuture(_accountType()).asyncExpand((accountType) {
+      final participantField = accountType == AccountType.client
+          ? 'clientUid'
+          : 'freelancerUid';
+      return _chats.where(participantField, isEqualTo: uid).snapshots().map((
+        snapshot,
+      ) {
+        final conversations = snapshot.docs
+            .map(ChatConversation.fromDocument)
+            .toList();
+        conversations.sort(
+          (a, b) => (b.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+              .compareTo(a.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0)),
+        );
+        return conversations;
+      });
+    });
+  }
+
+  Stream<List<ChatMessage>> watchMessages(String chatId) {
+    return _chats
+        .doc(chatId)
+        .collection('messages')
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs.map(ChatMessage.fromDocument).toList(),
+        );
+  }
+
+  Future<ChatConversation> openChat({
+    required String jobId,
+    required String freelancerUid,
+  }) async {
+    final uid = _uid;
+    final accountType = await _accountType();
+    if (accountType == AccountType.freelancer && uid != freelancerUid) {
+      throw const ChatServiceException(
+        'You can only open your own accepted proposal conversations.',
+      );
+    }
+
+    final jobReference = _firestore.collection('jobs').doc(jobId);
+    final proposalReference = jobReference
+        .collection('proposals')
+        .doc(freelancerUid);
+    final chatReference = _chats.doc(
+      ChatConversation.idFor(jobId: jobId, freelancerUid: freelancerUid),
+    );
+    final initialJob = await jobReference.get();
+    final initialProposal = await proposalReference.get();
+    if (!initialJob.exists ||
+        initialProposal.data()?['status'] != 'accepted' ||
+        initialProposal.data()?['jobId'] != jobId ||
+        initialProposal.data()?['freelancerId'] != freelancerUid) {
+      throw const ChatServiceException(
+        'Chat is available only for an accepted proposal.',
+      );
+    }
+    final initialClientUid = initialJob.data()?['clientId'];
+    if (initialClientUid is! String ||
+        (accountType == AccountType.client && uid != initialClientUid)) {
+      throw const ChatServiceException(
+        'You are not a participant in this conversation.',
+      );
+    }
+
+    return _firestore.runTransaction((transaction) async {
+      final job = await transaction.get(jobReference);
+      final proposal = await transaction.get(proposalReference);
+      if (!job.exists ||
+          proposal.data()?['status'] != 'accepted' ||
+          proposal.data()?['jobId'] != jobId ||
+          proposal.data()?['freelancerId'] != freelancerUid) {
+        throw const ChatServiceException(
+          'Chat is available only for an accepted proposal.',
+        );
+      }
+
+      final clientUid = job.data()?['clientId'];
+      if (clientUid is! String ||
+          (accountType == AccountType.client && uid != clientUid)) {
+        throw const ChatServiceException(
+          'You are not a participant in this conversation.',
+        );
+      }
+
+      final existing = await transaction.get(chatReference);
+      if (existing.exists) return ChatConversation.fromDocument(existing);
+
+      final now = Timestamp.now();
+      final conversation = ChatConversation(
+        id: chatReference.id,
+        jobId: jobId,
+        jobTitle: job.data()?['title'] as String,
+        clientUid: clientUid,
+        freelancerUid: freelancerUid,
+        participantUids: [clientUid, freelancerUid],
+        lastMessage: '',
+        lastMessageId: '',
+        lastMessageAt: now.toDate(),
+        updatedAt: now.toDate(),
+      );
+      transaction.set(chatReference, {
+        'jobId': conversation.jobId,
+        'jobTitle': conversation.jobTitle,
+        'clientUid': conversation.clientUid,
+        'freelancerUid': conversation.freelancerUid,
+        'participantUids': conversation.participantUids,
+        'lastMessage': '',
+        'lastMessageId': '',
+        'lastMessageAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return conversation;
+    });
+  }
+
+  Future<void> sendMessage({
+    required String chatId,
+    required String text,
+  }) async {
+    final uid = _uid;
+    final trimmedText = text.trim();
+    if (trimmedText.isEmpty || trimmedText.length > 5000) {
+      throw const ChatServiceException(
+        'Enter a message of 1 to 5,000 characters.',
+      );
+    }
+
+    final chatReference = _chats.doc(chatId);
+    final jobReference = _firestore.collection('jobs');
+    await _firestore.runTransaction((transaction) async {
+      final chat = await transaction.get(chatReference);
+      if (!chat.exists) {
+        throw const ChatServiceException('This conversation is unavailable.');
+      }
+      final data = chat.data()!;
+      final jobId = data['jobId'] as String;
+      final freelancerUid = data['freelancerUid'] as String;
+      final job = await transaction.get(jobReference.doc(jobId));
+      final proposal = await transaction.get(
+        jobReference.doc(jobId).collection('proposals').doc(freelancerUid),
+      );
+      if (!job.exists ||
+          job.data()?['clientId'] != data['clientUid'] ||
+          proposal.data()?['status'] != 'accepted' ||
+          proposal.data()?['jobId'] != jobId ||
+          proposal.data()?['freelancerId'] != freelancerUid ||
+          (uid != data['clientUid'] && uid != freelancerUid)) {
+        throw const ChatServiceException(
+          'You are not allowed to send messages in this conversation.',
+        );
+      }
+
+      final messageReference = chatReference.collection('messages').doc();
+      transaction.set(messageReference, {
+        'senderUid': uid,
+        'text': trimmedText,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.update(chatReference, {
+        'lastMessage': trimmedText,
+        'lastMessageId': messageReference.id,
+        'lastMessageAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+}
+
+class ChatServiceException implements Exception {
+  const ChatServiceException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/account_type.dart';
+import '../models/chat_conversation.dart';
 import '../models/job_post.dart';
 import '../models/job_proposal.dart';
 
@@ -223,6 +224,26 @@ class JobService {
         'status': status.name,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      if (status == ProposalStatus.accepted) {
+        final clientUid = job.data()?['clientId'] as String;
+        final chatReference = _firestore
+            .collection('chats')
+            .doc(
+              ChatConversation.idFor(jobId: jobId, freelancerUid: freelancerId),
+            );
+        transaction.set(chatReference, {
+          'jobId': jobId,
+          'jobTitle': job.data()?['title'] as String,
+          'clientUid': clientUid,
+          'freelancerUid': freelancerId,
+          'participantUids': [clientUid, freelancerId],
+          'lastMessage': '',
+          'lastMessageId': '',
+          'lastMessageAt': FieldValue.serverTimestamp(),
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
     });
   }
 }
