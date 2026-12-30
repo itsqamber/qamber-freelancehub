@@ -400,6 +400,94 @@ service cloud.firestore {
       }
     }
 
+    match /notifications/{recipientUid}/items/{notifId} {
+      // Only the recipient may read their own notifications.
+      allow get, list: if isOwner(recipientUid);
+
+      // Only update isRead; all other fields are immutable after creation.
+      allow update: if isOwner(recipientUid)
+        && resource.data.recipientUid == recipientUid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['isRead'])
+        && request.resource.data.isRead is bool;
+
+      // Proposal-received: freelancer submits a proposal to a job owned by
+      // recipientUid. Verified atomically via getAfter on the proposal.
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasAll([
+          'type', 'title', 'body', 'recipientUid', 'referenceId',
+          'isRead', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'type', 'title', 'body', 'recipientUid', 'referenceId',
+          'isRead', 'createdAt'
+        ])
+        && request.resource.data.recipientUid == recipientUid
+        && request.resource.data.recipientUid != request.auth.uid
+        && request.resource.data.isRead == false
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.referenceId is string
+        && (
+          // --- proposal_received: freelancer notifies job owner ---
+          (
+            request.resource.data.type == 'proposalReceived'
+            && notifId == 'proposal_' + request.resource.data.referenceId
+              + '_' + request.auth.uid
+            && isFreelancer()
+            && existsAfter(/databases/$(database)/documents/jobs/$(request.resource.data.referenceId)/proposals/$(request.auth.uid))
+            && getAfter(/databases/$(database)/documents/jobs/$(request.resource.data.referenceId)/proposals/$(request.auth.uid)).data.freelancerId
+              == request.auth.uid
+            && getAfter(/databases/$(database)/documents/jobs/$(request.resource.data.referenceId)/proposals/$(request.auth.uid)).data.status
+              == 'pending'
+            && existsAfter(/databases/$(database)/documents/jobs/$(request.resource.data.referenceId))
+            && getAfter(/databases/$(database)/documents/jobs/$(request.resource.data.referenceId)).data.clientId
+              == recipientUid
+          )
+          // --- proposal_accepted / proposal_rejected: client notifies freelancer ---
+          || (
+            request.resource.data.type in ['proposalAccepted', 'proposalRejected']
+            && notifId == 'status_' + request.resource.data.referenceId
+              + '_' + recipientUid
+            && isClient()
+            && existsAfter(/databases/$(database)/documents/jobs/$(request.resource.data.referenceId)/proposals/$(recipientUid))
+            && getAfter(/databases/$(database)/documents/jobs/$(request.resource.data.referenceId)/proposals/$(recipientUid)).data.freelancerId
+              == recipientUid
+            && getAfter(/databases/$(database)/documents/jobs/$(request.resource.data.referenceId)/proposals/$(recipientUid)).data.status
+              in ['accepted', 'rejected']
+            && existsAfter(/databases/$(database)/documents/jobs/$(request.resource.data.referenceId))
+            && getAfter(/databases/$(database)/documents/jobs/$(request.resource.data.referenceId)).data.clientId
+              == request.auth.uid
+          )
+          // --- message_received: chat participant notifies the other ---
+          || (
+            request.resource.data.type == 'messageReceived'
+            && notifId.matches('msg_' + request.resource.data.referenceId + '_.*')
+            && existsAfter(/databases/$(database)/documents/chats/$(request.resource.data.referenceId))
+            && (
+              getAfter(/databases/$(database)/documents/chats/$(request.resource.data.referenceId)).data.clientUid
+                == recipientUid
+              || getAfter(/databases/$(database)/documents/chats/$(request.resource.data.referenceId)).data.freelancerUid
+                == recipientUid
+            )
+            && (
+              getAfter(/databases/$(database)/documents/chats/$(request.resource.data.referenceId)).data.clientUid
+                == request.auth.uid
+              || getAfter(/databases/$(database)/documents/chats/$(request.resource.data.referenceId)).data.freelancerUid
+                == request.auth.uid
+            )
+            && getAfter(/databases/$(database)/documents/chats/$(request.resource.data.referenceId)).data.clientUid
+              != getAfter(/databases/$(database)/documents/chats/$(request.resource.data.referenceId)).data.freelancerUid
+            && recipientUid != request.auth.uid
+          )
+        );
+
+      allow delete: if false;
+    }
+
     match /chats/{chatId} {
       allow get: if canAccessChat(chatId, resource.data);
       allow list: if request.auth != null

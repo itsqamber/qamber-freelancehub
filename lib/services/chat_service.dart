@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/account_type.dart';
+import '../models/app_notification.dart';
 import '../models/chat_conversation.dart';
 import '../models/chat_message.dart';
 
@@ -224,6 +225,24 @@ class ChatService {
         'lastMessageAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+
+      final recipientUid = uid == data['clientUid']
+          ? data['freelancerUid'] as String
+          : data['clientUid'] as String;
+      final notifReference = _firestore
+          .collection('notifications')
+          .doc(recipientUid)
+          .collection('items')
+          .doc('msg_${chatId}_${messageReference.id}');
+      transaction.set(notifReference, AppNotification.toFirestore(
+        type: NotificationType.messageReceived,
+        title: 'New message',
+        body: trimmedText.length > 80
+            ? '${trimmedText.substring(0, 80)}…'
+            : trimmedText,
+        recipientUid: recipientUid,
+        referenceId: chatId,
+      ));
     });
   }
 }

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/account_type.dart';
+import '../models/app_notification.dart';
 import '../models/chat_conversation.dart';
 import '../models/job_post.dart';
 import '../models/job_proposal.dart';
@@ -181,6 +182,20 @@ class JobService {
         'submittedAt': FieldValue.serverTimestamp(),
         'status': ProposalStatus.pending.name,
       });
+
+      final clientUid = job.data()?['clientId'] as String;
+      final notifReference = _firestore
+          .collection('notifications')
+          .doc(clientUid)
+          .collection('items')
+          .doc('proposal_${jobId}_$_uid');
+      transaction.set(notifReference, AppNotification.toFirestore(
+        type: NotificationType.proposalReceived,
+        title: 'New proposal received',
+        body: 'A freelancer submitted a proposal for "${job.data()?['title']}".',
+        recipientUid: clientUid,
+        referenceId: jobId,
+      ));
     });
   }
 
@@ -229,6 +244,29 @@ class JobService {
         'status': status.name,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+
+      final notifType = status == ProposalStatus.accepted
+          ? NotificationType.proposalAccepted
+          : NotificationType.proposalRejected;
+      final notifTitle = status == ProposalStatus.accepted
+          ? 'Proposal accepted'
+          : 'Proposal rejected';
+      final notifBody = status == ProposalStatus.accepted
+          ? 'Your proposal for "${job.data()?['title']}" was accepted.'
+          : 'Your proposal for "${job.data()?['title']}" was rejected.';
+      final statusNotifReference = _firestore
+          .collection('notifications')
+          .doc(freelancerId)
+          .collection('items')
+          .doc('status_${jobId}_$freelancerId');
+      transaction.set(statusNotifReference, AppNotification.toFirestore(
+        type: notifType,
+        title: notifTitle,
+        body: notifBody,
+        recipientUid: freelancerId,
+        referenceId: jobId,
+      ));
+
       if (status == ProposalStatus.accepted) {
         final clientUid = job.data()?['clientId'] as String;
         final chatReference = _firestore

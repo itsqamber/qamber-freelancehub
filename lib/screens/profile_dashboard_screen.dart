@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import '../auth_service.dart';
 import '../models/account_profile.dart';
 import '../models/account_type.dart';
+import '../services/notification_service.dart';
 import '../services/profile_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_components.dart';
 import 'edit_profile_screen.dart';
 import 'chats_screen.dart';
 import 'jobs_screen.dart';
+import 'notifications_screen.dart';
 import 'welcome_screen.dart';
 
 class ProfileDashboardScreen extends StatefulWidget {
@@ -25,6 +27,7 @@ class ProfileDashboardScreen extends StatefulWidget {
 class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
   final _profiles = ProfileService();
   final _auth = AuthService();
+  final _notifications = NotificationService();
 
   AccountType? _accountType;
   AccountType _selectedAccountType = AccountType.client;
@@ -354,6 +357,29 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
               icon: const Icon(Icons.forum_outlined),
               label: const Text('Chats'),
             ),
+          ),
+          const SizedBox(height: 10),
+          StreamBuilder<int>(
+            stream: _notifications.watchUnreadCount(),
+            builder: (context, snapshot) {
+              final unread = snapshot.data ?? 0;
+              return SizedBox(
+                height: 50,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NotificationsScreen(),
+                    ),
+                  ),
+                  icon: Badge(
+                    isLabelVisible: unread > 0,
+                    label: Text('$unread'),
+                    child: const Icon(Icons.notifications_outlined),
+                  ),
+                  label: const Text('Notifications'),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 18),
           _detailsSection('Profile details', Icons.person_outline_rounded, [
