@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/app_notification.dart';
 import '../models/chat_conversation.dart';
@@ -141,9 +141,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           if (items.isEmpty) {
             // Clear the unread flag if it was set before.
             if (_hasUnread) {
-              WidgetsBinding.instance.addPostFrameCallback(
-                (_) { if (mounted) setState(() => _hasUnread = false); },
-              );
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) setState(() => _hasUnread = false);
+              });
             }
             return const EmptyStateView(
               icon: Icons.notifications_none_rounded,
@@ -153,14 +153,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           }
           final hasUnread = items.any((n) => !n.isRead);
           if (hasUnread != _hasUnread) {
-            WidgetsBinding.instance.addPostFrameCallback(
-              (_) { if (mounted) setState(() => _hasUnread = hasUnread); },
-            );
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() => _hasUnread = hasUnread);
+            });
           }
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (context, index) =>
                 _NotificationTile(item: items[index], onTap: _onTap),
           );
@@ -184,8 +184,9 @@ class _NotificationTile extends StatelessWidget {
       child: ListTile(
         onTap: () => onTap(item),
         leading: CircleAvatar(
-          backgroundColor:
-              item.isRead ? AppTheme.border : AppTheme.blue.withValues(alpha: 0.12),
+          backgroundColor: item.isRead
+              ? AppTheme.border
+              : AppTheme.blue.withValues(alpha: 0.12),
           child: Icon(_iconFor(item.type), color: AppTheme.blue, size: 20),
         ),
         title: Text(
