@@ -53,17 +53,17 @@ class AccountProfile {
 
   bool get isEmpty => completedFieldCount == 0;
 
-  factory AccountProfile.qamberFreelancer() => const AccountProfile(
+  factory AccountProfile.demoFreelancer() => const AccountProfile(
     accountType: AccountType.freelancer,
-    name: 'Qamber Abbas',
+    name: 'Demo Freelancer',
     professionalTitle: 'Web Developer & Freelancer',
-    location: 'Bahawalpur, Punjab, Pakistan',
+    location: 'Your Location',
     experience: '3 years',
-    email: 'itsqamber@gmail.com',
-    whatsapp: '+92 328 6109896',
-    education: 'Bachelor of Artificial Intelligence (currently pursuing)',
-    university: 'The Islamia University of Bahawalpur',
-    previousEducation: 'Intermediate, National College of Commerce',
+    email: '',
+    whatsapp: '',
+    education: 'Higher education in technology',
+    university: 'Your University',
+    previousEducation: 'Secondary education',
     skills: [
       'Web Development',
       'App Development',

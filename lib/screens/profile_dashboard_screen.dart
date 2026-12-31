@@ -288,8 +288,7 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
     final profile = _profile;
     if (profile == null) return const SizedBox.shrink();
 
-    final portfolioOwner =
-        user?.email?.trim().toLowerCase() == ProfileService.ownerEmail;
+    final portfolioOwner = ProfileService.isOwnerEmail(user?.email);
     final needsVerification =
         portfolioOwner &&
         profile.accountType == AccountType.freelancer &&

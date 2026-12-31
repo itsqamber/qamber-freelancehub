@@ -9,10 +9,41 @@ class ProfileService {
     : _auth = auth ?? FirebaseAuth.instance,
       _firestore = firestore ?? FirebaseFirestore.instance;
 
-  static const ownerEmail = 'itsqamber@gmail.com';
+  /// Owner identifier used for demo portfolio seeding and the verification
+  /// prompt.
+  ///
+  /// Supplied at build time with `--dart-define=OWNER_EMAIL=<email>`. When it
+  /// is empty (not supplied), owner-specific seeding and the owner-only prompt
+  /// are disabled. Provide the value through a build/CI secret store rather
+  /// than committing it to source.
+  static const String ownerEmail = String.fromEnvironment('OWNER_EMAIL');
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
+
+  /// Whether [candidate] matches the configured owner email. An empty or unset
+  /// configured owner never matches, which disables owner-specific behavior.
+  static bool isOwnerEmail(String? candidate, {String? owner}) =>
+      _matchesOwner(candidate, owner ?? ownerEmail);
+
+  static bool _matchesOwner(String? candidate, String owner) {
+    final configured = owner.trim().toLowerCase();
+    if (configured.isEmpty) return false;
+    final value = candidate?.trim().toLowerCase() ?? '';
+    return value.isNotEmpty && value == configured;
+  }
+
+  /// Decision made before writing a demo portfolio for the signed-in user.
+  static bool shouldSeedOwnerProfile({
+    required AccountType accountType,
+    required String? userEmail,
+    required bool emailVerified,
+    String? owner,
+  }) {
+    if (accountType != AccountType.freelancer) return false;
+    if (!_matchesOwner(userEmail, owner ?? ownerEmail)) return false;
+    return emailVerified;
+  }
 
   User get _currentUser {
     final user = _auth.currentUser;
@@ -47,14 +78,15 @@ class ProfileService {
 
     final profileDocument = _profileDocument(user.uid, accountType);
     final snapshot = await profileDocument.get();
-    final canSeedPortfolio =
-        accountType == AccountType.freelancer &&
-        user.email?.trim().toLowerCase() == ownerEmail &&
-        user.emailVerified;
+    final canSeedPortfolio = shouldSeedOwnerProfile(
+      accountType: accountType,
+      userEmail: user.email,
+      emailVerified: user.emailVerified,
+    );
 
     if (!snapshot.exists) {
       final profile = canSeedPortfolio
-          ? AccountProfile.qamberFreelancer()
+          ? AccountProfile.demoFreelancer()
           : AccountProfile(accountType: accountType);
       await _writeProfile(
         profileDocument,
@@ -69,7 +101,7 @@ class ProfileService {
     if (canSeedPortfolio &&
         profile.isEmpty &&
         data['portfolioDefaultsSeeded'] != true) {
-      final seededProfile = AccountProfile.qamberFreelancer();
+      final seededProfile = AccountProfile.demoFreelancer();
       await _writeProfile(
         profileDocument,
         seededProfile,

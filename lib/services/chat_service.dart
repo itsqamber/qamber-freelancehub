@@ -14,8 +14,12 @@ class ChatService {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
-  String get _uid {
-    final uid = _auth.currentUser?.uid;
+  String get _uid => requireUid(_auth.currentUser?.uid);
+
+  /// Returns [uid] or throws [ChatServiceException] when the user is not signed
+  /// in. Extracted as a pure helper so the unauthenticated guard can be
+  /// unit-tested without a live Firebase Auth instance.
+  static String requireUid(String? uid) {
     if (uid == null) {
       throw const ChatServiceException('Sign in to open a conversation.');
     }
@@ -42,19 +46,35 @@ class ChatService {
       final participantField = accountType == AccountType.client
           ? 'clientUid'
           : 'freelancerUid';
-      return _chats.where(participantField, isEqualTo: uid).snapshots().map((
-        snapshot,
-      ) {
-        final conversations = snapshot.docs
-            .map(ChatConversation.fromDocument)
-            .toList();
-        conversations.sort(
-          (a, b) => (b.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
-              .compareTo(a.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0)),
-        );
-        return conversations;
-      });
+      return _chats
+          .where(participantField, isEqualTo: uid)
+          .snapshots()
+          .map(
+            (snapshot) => filterAndSortForUser(
+              snapshot.docs.map(ChatConversation.fromDocument).toList(),
+              uid,
+            ),
+          );
     });
+  }
+
+  /// Defense-in-depth: returns only conversations whose [participantUids]
+  /// include [uid], ordered by most recent update. The Firestore query still
+  /// constrains by clientUid/freelancerUid; this ensures a conversation is only
+  /// returned when the current user is explicitly a participant. Firestore
+  /// Security Rules remain the primary authorization boundary.
+  static List<ChatConversation> filterAndSortForUser(
+    List<ChatConversation> conversations,
+    String uid,
+  ) {
+    final filtered = conversations
+        .where((conversation) => conversation.participantUids.contains(uid))
+        .toList();
+    filtered.sort(
+      (a, b) => (b.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .compareTo(a.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0)),
+    );
+    return filtered;
   }
 
   Stream<List<ChatMessage>> watchMessages(String chatId) {

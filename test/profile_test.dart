@@ -7,29 +7,45 @@ import 'package:freelancehub/screens/edit_profile_screen.dart';
 
 void main() {
   group('AccountProfile', () {
-    test('contains the supplied Freelancer portfolio details', () {
-      final profile = AccountProfile.qamberFreelancer();
+    test(
+      'demo profile uses generic placeholders without personal contact data',
+      () {
+        final profile = AccountProfile.demoFreelancer();
 
-      expect(profile.accountType, AccountType.freelancer);
-      expect(profile.name, 'Qamber Abbas');
-      expect(profile.professionalTitle, 'Web Developer & Freelancer');
-      expect(profile.location, 'Bahawalpur, Punjab, Pakistan');
-      expect(profile.experience, '3 years');
-      expect(profile.email, 'itsqamber@gmail.com');
-      expect(profile.whatsapp, '+92 328 6109896');
-      expect(
-        profile.education,
-        contains('Bachelor of Artificial Intelligence'),
-      );
-      expect(profile.university, 'The Islamia University of Bahawalpur');
-      expect(
-        profile.previousEducation,
-        'Intermediate, National College of Commerce',
-      );
-      expect(profile.skills, contains('Web Development'));
-      expect(profile.services, contains('Mobile App Development'));
-      expect(profile.portfolioCategories, contains('B2B Lead Generation'));
-      expect(profile.completionPercent, 100);
+        expect(profile.accountType, AccountType.freelancer);
+        expect(profile.name, 'Demo Freelancer');
+        expect(profile.professionalTitle, 'Web Developer & Freelancer');
+        expect(profile.location, 'Your Location');
+        expect(profile.experience, '3 years');
+        expect(profile.email, isEmpty);
+        expect(profile.whatsapp, isEmpty);
+        expect(profile.education, 'Higher education in technology');
+        expect(profile.university, 'Your University');
+        expect(profile.previousEducation, 'Secondary education');
+        expect(profile.skills, contains('Web Development'));
+        expect(profile.services, contains('Mobile App Development'));
+        expect(profile.portfolioCategories, contains('B2B Lead Generation'));
+        expect(profile.completionPercent, lessThan(100));
+      },
+    );
+
+    test('demo profile serializes Firestore-compatible fields with no contact data', () {
+      final profile = AccountProfile.demoFreelancer();
+      final map = profile.toMap();
+
+      expect(map['accountType'], 'freelancer');
+      expect(map['email'], isA<String>());
+      expect(map['whatsapp'], isA<String>());
+      expect(map['name'], isA<String>());
+      expect(map['professionalTitle'], isA<String>());
+      expect(map['location'], isA<String>());
+      expect(map['experience'], isA<String>());
+      expect(map['education'], isA<String>());
+      expect(map['university'], isA<String>());
+      expect(map['previousEducation'], isA<String>());
+      expect(map['skills'], isA<List<String>>());
+      expect(map['services'], isA<List<String>>());
+      expect(map['portfolioCategories'], isA<List<String>>());
     });
 
     test('client profile remains independent and empty by default', () {
@@ -43,7 +59,7 @@ void main() {
     });
 
     test('Firestore map round trips account-specific profile fields', () {
-      final profile = AccountProfile.qamberFreelancer();
+      final profile = AccountProfile.demoFreelancer();
       final restored = AccountProfile.fromMap(
         profile.toMap(),
         accountType: AccountType.freelancer,
@@ -60,7 +76,7 @@ void main() {
   testWidgets('edit screen presents editable profile fields', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: EditProfileScreen(profile: AccountProfile.qamberFreelancer()),
+        home: EditProfileScreen(profile: AccountProfile.demoFreelancer()),
       ),
     );
 
