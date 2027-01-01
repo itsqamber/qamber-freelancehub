@@ -97,7 +97,19 @@ class _JobProposalsScreenState extends State<JobProposalsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Proposals')),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+          onPressed: () => Navigator.of(context).maybePop(),
+          tooltip: 'Back',
+        ),
+        backgroundColor: AppTheme.navy,
+        foregroundColor: Colors.white,
+        title: const Text(
+          'Proposals',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+        ),
+      ),
       body: FutureBuilder<List<JobProposal>>(
         future: _proposals,
         builder: (context, snapshot) {

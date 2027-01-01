@@ -489,7 +489,7 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow get: if canAccessChat(chatId, resource.data);
+      allow get: if resource == null || canAccessChat(chatId, resource.data);
       allow list: if request.auth != null
         && isClient()
         && resource.data.clientUid == request.auth.uid;

@@ -26,6 +26,16 @@ class ChatService {
     return uid;
   }
 
+  static String describeErrorForDebug(Object error) {
+    if (error is FirebaseException) {
+      return '${error.code}: ${error.message}';
+    }
+    return '${error.runtimeType}: $error';
+  }
+
+  // ignore: avoid_print
+  static void _debugChat(String message) => print('[chat] $message');
+
   CollectionReference<Map<String, dynamic>> get _chats =>
       _firestore.collection('chats');
 
@@ -92,8 +102,10 @@ class ChatService {
     required String jobId,
     required String freelancerUid,
   }) async {
+    _debugChat('openChat: start');
     final uid = _uid;
     final accountType = await _accountType();
+    _debugChat('openChat: accountType=${accountType.name}');
     if (accountType == AccountType.freelancer && uid != freelancerUid) {
       throw const ChatServiceException(
         'You can only open your own accepted proposal conversations.',
@@ -129,7 +141,9 @@ class ChatService {
       jobId: jobId,
       freelancerUid: freelancerUid,
     );
+    _debugChat('openChat: initial reads and participant checks passed');
     if (legacyChatId != chatReference.id) {
+      _debugChat('openChat: legacy lookup');
       try {
         final legacyChat = await _chats.doc(legacyChatId).get();
         final legacyData = legacyChat.data();
@@ -139,61 +153,83 @@ class ChatService {
           return ChatConversation.fromDocument(legacyChat);
         }
       } on FirebaseException catch (error) {
+        _debugChat('openChat: legacy lookup failed: ${error.code}');
         if (error.code != 'permission-denied') rethrow;
       }
     }
 
-    return _firestore.runTransaction((transaction) async {
-      final job = await transaction.get(jobReference);
-      final proposal = await transaction.get(proposalReference);
-      if (!job.exists ||
-          proposal.data()?['status'] != 'accepted' ||
-          proposal.data()?['jobId'] != jobId ||
-          proposal.data()?['freelancerId'] != freelancerUid) {
-        throw const ChatServiceException(
-          'Chat is available only for an accepted proposal.',
+    _debugChat('openChat: transaction start');
+    final stopwatch = Stopwatch()..start();
+    try {
+      final conversation = await _firestore.runTransaction((transaction) async {
+        _debugChat('openChat: transaction callback entered');
+        final job = await transaction.get(jobReference);
+        _debugChat('openChat: job read done exists=${job.exists}');
+        final proposal = await transaction.get(proposalReference);
+        _debugChat('openChat: proposal read done exists=${proposal.exists} status=${proposal.data()?['status']}');
+        if (!job.exists ||
+            proposal.data()?['status'] != 'accepted' ||
+            proposal.data()?['jobId'] != jobId ||
+            proposal.data()?['freelancerId'] != freelancerUid) {
+          _debugChat('openChat: transaction validation failed (accepted proposal)');
+          throw const ChatServiceException(
+            'Chat is available only for an accepted proposal.',
+          );
+        }
+
+        final clientUid = job.data()?['clientId'];
+        _debugChat('openChat: clientUid=$clientUid');
+        if (clientUid is! String ||
+            (accountType == AccountType.client && uid != clientUid)) {
+          _debugChat('openChat: transaction validation failed (participant)');
+          throw const ChatServiceException(
+            'You are not a participant in this conversation.',
+          );
+        }
+
+        final existing = await transaction.get(chatReference);
+        _debugChat('openChat: chat read done exists=${existing.exists}');
+        if (existing.exists) {
+          _debugChat('openChat: returning existing conversation');
+          return ChatConversation.fromDocument(existing);
+        }
+
+        final now = Timestamp.now();
+        final conversation = ChatConversation(
+          id: chatReference.id,
+          jobId: jobId,
+          jobTitle: job.data()?['title'] as String,
+          clientUid: clientUid,
+          freelancerUid: freelancerUid,
+          participantUids: [clientUid, freelancerUid],
+          lastMessage: '',
+          lastMessageId: '',
+          lastMessageAt: now.toDate(),
+          updatedAt: now.toDate(),
         );
-      }
-
-      final clientUid = job.data()?['clientId'];
-      if (clientUid is! String ||
-          (accountType == AccountType.client && uid != clientUid)) {
-        throw const ChatServiceException(
-          'You are not a participant in this conversation.',
-        );
-      }
-
-      final existing = await transaction.get(chatReference);
-      if (existing.exists) return ChatConversation.fromDocument(existing);
-
-      final now = Timestamp.now();
-      final conversation = ChatConversation(
-        id: chatReference.id,
-        jobId: jobId,
-        jobTitle: job.data()?['title'] as String,
-        clientUid: clientUid,
-        freelancerUid: freelancerUid,
-        participantUids: [clientUid, freelancerUid],
-        lastMessage: '',
-        lastMessageId: '',
-        lastMessageAt: now.toDate(),
-        updatedAt: now.toDate(),
-      );
-      transaction.set(chatReference, {
-        'jobId': conversation.jobId,
-        'jobTitle': conversation.jobTitle,
-        'clientUid': conversation.clientUid,
-        'freelancerUid': conversation.freelancerUid,
-        'participantUids': conversation.participantUids,
-        'idVersion': 2,
-        'lastMessage': '',
-        'lastMessageId': '',
-        'lastMessageAt': FieldValue.serverTimestamp(),
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
+        _debugChat('openChat: writing new chat doc');
+        transaction.set(chatReference, {
+          'jobId': conversation.jobId,
+          'jobTitle': conversation.jobTitle,
+          'clientUid': conversation.clientUid,
+          'freelancerUid': conversation.freelancerUid,
+          'participantUids': conversation.participantUids,
+          'idVersion': 2,
+          'lastMessage': '',
+          'lastMessageId': '',
+          'lastMessageAt': FieldValue.serverTimestamp(),
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        _debugChat('openChat: transaction callback completed');
+        return conversation;
       });
+      _debugChat('openChat: runTransaction completed in ${stopwatch.elapsedMilliseconds}ms');
       return conversation;
-    });
+    } catch (error) {
+      _debugChat('openChat: runTransaction failed after ${stopwatch.elapsedMilliseconds}ms: ${describeErrorForDebug(error)}');
+      rethrow;
+    }
   }
 
   Future<void> sendMessage({

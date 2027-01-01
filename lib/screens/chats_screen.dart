@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -41,10 +42,17 @@ class _ChatsScreenState extends State<ChatsScreen> {
         ),
       );
     } catch (error) {
+      // ignore: avoid_print
+      print(
+        '[chat] openChat failed: '
+        '${ChatService.describeErrorForDebug(error)}',
+      );
       if (!mounted) return;
       final message = error is ChatServiceException
           ? error.message
-          : 'This conversation could not be opened. Check your connection.';
+          : error is FirebaseException
+              ? 'Chat could not be opened (${error.code}).'
+              : 'This conversation could not be opened. Check your connection.';
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     }
@@ -52,7 +60,19 @@ class _ChatsScreenState extends State<ChatsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Chats')),
+    appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+          onPressed: () => Navigator.of(context).maybePop(),
+          tooltip: 'Back',
+        ),
+        backgroundColor: AppTheme.navy,
+        foregroundColor: Colors.white,
+        title: const Text(
+          'Chats',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+        ),
+      ),
     body: StreamBuilder<List<ChatConversation>>(
       stream: _chats,
       builder: (context, snapshot) {
@@ -94,8 +114,8 @@ class _ChatsScreenState extends State<ChatsScreen> {
                   vertical: 8,
                 ),
                 leading: const CircleAvatar(
-                  backgroundColor: AppTheme.paleBlue,
-                  child: Icon(Icons.forum_rounded, color: AppTheme.blue),
+                  backgroundColor: AppTheme.paleTeal,
+                  child: Icon(Icons.forum_rounded, color: AppTheme.teal),
                 ),
                 title: Text(
                   conversation.jobTitle,
@@ -144,7 +164,6 @@ class _ChatsScreenState extends State<ChatsScreen> {
       },
     ),
   );
-
 }
 
 String _timeLabel(DateTime value) {

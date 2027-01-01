@@ -65,6 +65,13 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+          onPressed: () => Navigator.of(context).maybePop(),
+          tooltip: 'Back',
+        ),
+        backgroundColor: AppTheme.navy,
+        foregroundColor: Colors.white,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -72,11 +79,11 @@ class _ChatScreenState extends State<ChatScreen> {
               widget.conversation.jobTitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16),
+              style: const TextStyle(color: Colors.white, fontSize: 16),
             ),
             const Text(
               'Accepted proposal chat',
-              style: TextStyle(fontSize: 12, color: AppTheme.muted),
+              style: TextStyle(color: Colors.white70, fontSize: 12),
             ),
           ],
         ),

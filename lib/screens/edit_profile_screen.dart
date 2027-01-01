@@ -105,7 +105,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Edit profile'),
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+        onPressed: () => Navigator.of(context).maybePop(),
+        tooltip: 'Back',
+      ),
+      backgroundColor: AppTheme.navy,
+      foregroundColor: Colors.white,
+      title: const Text(
+        'Edit profile',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+      ),
     ),
     body: SafeArea(
       child: Form(
@@ -113,15 +123,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
-            Text(
-              'Your $_accountTypeLabel profile',
-              style: const TextStyle(
-                color: AppTheme.navy,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
+Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppTheme.navy, AppTheme.blue],
+                  begin: Alignment.bottomLeft,
+                  end: Alignment.topRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                'Your $_accountTypeLabel profile',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 14),
             const Text(
               'Update the details you want to show on your profile. Leave fields empty if they do not apply.',
               style: TextStyle(color: AppTheme.muted, height: 1.4),

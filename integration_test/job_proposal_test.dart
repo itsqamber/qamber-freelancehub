@@ -221,6 +221,43 @@ void main() {
     );
   });
 
+  testWidgets('proposal submission rejects empty and invalid inputs', (
+    tester,
+  ) async {
+    await createAccount(AccountType.client);
+    final jobId = await jobs.createJob(jobDraft(title: 'Invalid proposal inputs'));
+    await auth.signOut();
+    await createAccount(AccountType.freelancer);
+
+    await expectLater(
+      jobs.submitProposal(
+        jobId: jobId,
+        coverLetter: '   ',
+        proposedPrice: 100,
+        deliveryDays: 5,
+      ),
+      throwsA(isA<JobServiceException>()),
+    );
+    await expectLater(
+      jobs.submitProposal(
+        jobId: jobId,
+        coverLetter: 'A valid letter here.',
+        proposedPrice: 0,
+        deliveryDays: 5,
+      ),
+      throwsA(isA<JobServiceException>()),
+    );
+    await expectLater(
+      jobs.submitProposal(
+        jobId: jobId,
+        coverLetter: 'A valid letter here.',
+        proposedPrice: 100,
+        deliveryDays: 0,
+      ),
+      throwsA(isA<JobServiceException>()),
+    );
+  });
+
   testWidgets('only the job owner can manage proposal status', (tester) async {
     final owner = await createAccount(AccountType.client);
     final jobId = await jobs.createJob(

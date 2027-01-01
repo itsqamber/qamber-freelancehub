@@ -91,7 +91,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         jobId: jobId,
         freelancerUid: freelancerUid,
       );
-    } catch (_) {
+    } catch (error) {
+      // ignore: avoid_print
+      print(
+        '[chat] openChat failed: '
+        '${ChatService.describeErrorForDebug(error)}',
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('This conversation could not be opened.')),
@@ -110,6 +115,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                color: AppTheme.navy, size: 20),
+            style: IconButton.styleFrom(
+              backgroundColor: AppTheme.paleBlue,
+              shape: const CircleBorder(),
+            ),
+            onPressed: () => Navigator.of(context).maybePop(),
+            tooltip: 'Back',
+          ),
+        ),
+        leadingWidth: 56,
         title: const Text('Notifications'),
         actions: [
           if (_hasUnread)
@@ -126,6 +146,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
+            // ignore: avoid_print
+            print(
+              '[notifications] stream error: '
+              '${ChatService.describeErrorForDebug(snapshot.error ?? 'unknown error')}',
+            );
             return EmptyStateView(
               icon: Icons.cloud_off_rounded,
               title: 'Notifications could not be loaded',

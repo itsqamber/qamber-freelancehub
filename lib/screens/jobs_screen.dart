@@ -124,7 +124,19 @@ class _JobsScreenState extends State<JobsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_isClient ? 'My job posts' : 'Find work')),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+          onPressed: () => Navigator.of(context).maybePop(),
+          tooltip: 'Back',
+        ),
+        backgroundColor: AppTheme.navy,
+        foregroundColor: Colors.white,
+        title: Text(
+          _isClient ? 'My job posts' : 'Find work',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+        ),
+      ),
       floatingActionButton: _isClient
           ? FloatingActionButton.extended(
               onPressed: _createJob,
@@ -182,6 +194,8 @@ class _JobsScreenState extends State<JobsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 96),
                 children: [
+                  const _JobsHeader(),
+                  const SizedBox(height: 14),
                   if (!_isClient) ...[
                     TextField(
                       controller: _searchController,
@@ -365,6 +379,43 @@ class _JobCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _JobsHeader extends StatelessWidget {
+  const _JobsHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppTheme.navy, AppTheme.blue],
+          begin: Alignment.bottomLeft,
+          end: Alignment.topRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Find the right work',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SizedBox(height: 4),
+          Text(
+            'Browse open jobs or manage your posts',
+            style: TextStyle(color: Colors.white70, fontSize: 13),
+          ),
+        ],
       ),
     );
   }

@@ -37,6 +37,8 @@ class MyApp extends StatelessWidget {
       title: 'FreelanceHub',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.system,
       home: const SplashScreen(),
     );
   }

@@ -9,6 +9,7 @@ import '../services/notification_service.dart';
 import '../services/profile_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_components.dart';
+import '../widgets/premium_components.dart';
 import 'edit_profile_screen.dart';
 import 'chats_screen.dart';
 import 'jobs_screen.dart';
@@ -435,17 +436,12 @@ class _ProfileDashboardScreenState extends State<ProfileDashboardScreen> {
       ),
       child: Row(
         children: [
-          CircleAvatar(
+          ProfileAvatar(
+            initials: initials.isEmpty
+                ? profile.accountType.label[0]
+                : initials,
             radius: 31,
-            backgroundColor: Colors.white.withValues(alpha: 0.18),
-            child: Text(
-              initials.isEmpty ? profile.accountType.label[0] : initials,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            color: Colors.white,
           ),
           const SizedBox(width: 15),
           Expanded(
